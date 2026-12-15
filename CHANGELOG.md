@@ -3,7 +3,22 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/dashscope/dashscope-sdk-nodejs/compare/v1.27.0...HEAD)
+## [Unreleased](https://github.com/dashscope/dashscope-sdk-nodejs/compare/v1.28.0...HEAD)
+
+## [1.28.0](https://github.com/dashscope/dashscope-sdk-nodejs/releases/tag/v1.28.0) - 2026-12-15
+
+### Added
+
+- **QwenTranscription** (`src/audio/qwenAsr/`): Async file transcription for Qwen ASR models (e.g. `qwen3-asr-flash-filetrans`), taking a single `file_url` input. Provides `call()` / `asyncCall()` / `fetch()` / `wait()` and the facade method `DashscopeApi.createQwenTranscription()`.
+- **TtsV2Synthesizer** (`src/audio/ttsV2/`): CosyVoice v2 speech synthesis over duplex WebSocket. One-shot `call()` resolves with the complete audio (or `null` in callback mode); streaming input via `streamingCall()` / `streamingFlush()` / `streamingComplete()` / `asyncStreamingComplete()` / `streamingCancel()`. Supports the `TtsV2AudioFormat` presets (wav/mp3/pcm/opus), `volume` / `speech_rate` / `pitch_rate` / `seed` / `synthesis_type` / `instruction` / `language_hints`, `hot_fix` pronunciation/replacement, and `additional_params` passthrough.
+- **VoiceEnrollment** (`src/audio/ttsV2/enrollment.ts`): Voice clone management — `createVoice()` / `listVoices()` / `queryVoice()` / `updateVoice()` / `deleteVoice()`, with `VoiceEnrollmentException` on service errors.
+- **QwenTtsRealtime** (`src/audio/qwenTtsRealtime/`): Event-driven realtime TTS WebSocket client for the `.../api-ws/v1/realtime` endpoint. Provides `connect()`, `updateSession()`, `appendText()`, `commit()`, `clearAppendedText()`, `cancelResponse()`, `sendRaw()`, `finish()`, `close()`, session/response id and first-audio-delay metrics, plus the `QwenTtsRealtimeCallback` interface and `QwenTtsAudioFormat` preset.
+
+### Deprecated
+
+- **Assistants & Threads** (`Assistants`, `Threads`, `Messages`, `Runs` and the related facade methods) are now marked `@deprecated`, aligned with the Python SDK v1.27.8 deprecation. Behavior is unchanged; they will be removed in a future release.
+
+Synced from [dashscope-sdk-python](https://github.com/dashscope/dashscope-sdk-python) **v1.27.8** (tag `v1.27.8`, the final 1.x release). Python v2.x introduces a new `Client`/resources architecture; the Node.js SDK continues to track the 1.x API surface for now.
 
 ## [1.27.0](https://github.com/dashscope/dashscope-sdk-nodejs/releases/tag/v1.27.0) - 2026-09-24
 

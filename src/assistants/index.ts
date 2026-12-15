@@ -2,6 +2,10 @@ import BaseApi from '../common/baseApi';
 import { DEFAULT_PAGE_NO, DEFAULT_PAGE_SIZE } from '../common/consts';
 import { AssistantCreateOptions, ListOptions } from '../types';
 
+/**
+ * Assistants API.
+ * @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8) and will be removed in a future release.
+ */
 class Assistants extends BaseApi {
 
   protected service = 'assistants';

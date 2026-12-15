@@ -109,9 +109,9 @@ Optional:
 | **Embeddings** | Text, batch, and multimodal embeddings |
 | **Understanding / rerank** | NLU and reranking endpoints |
 | **Files / models / deployments / fine-tunes** | Resource and lifecycle APIs |
-| **Speech** | Transcription (async), streaming ASR, translation, TTS (WebSocket + Qwen HTTP) |
+| **Speech** | Transcription (async, incl. Qwen file transcription), streaming ASR, translation, TTS (WebSocket + CosyVoice v2 + Qwen HTTP/Realtime), voice cloning |
 | **Omni Realtime** | Event-driven realtime multimodal conversation over WebSocket (`OmniRealtimeConversation`) |
-| **Assistants & threads** | Agent-style threads, messages, runs |
+| **Assistants & threads** | Agent-style threads, messages, runs (deprecated) |
 
 ### Generation (sync and stream)
 
@@ -175,6 +175,22 @@ const synth = new SpeechSynthesizer(new Configuration({ apiKey: process.env.DASH
 const result = await synth.call({ model: 'cosyvoice-v1', text: 'Hello from DashScope', format: 'wav' });
 const audio = result.getAudioData();
 ```
+
+### CosyVoice v2 TTS (streaming input)
+
+```js
+const { TtsV2Synthesizer, TtsV2AudioFormat, Configuration } = require('dashscope-sdk-official');
+const synth = new TtsV2Synthesizer(new Configuration({ apiKey: process.env.DASHSCOPE_API_KEY }), {
+  model: 'cosyvoice-v2',
+  voice: 'longxiaochun',
+  format: TtsV2AudioFormat.WAV_24000HZ_MONO_16BIT,
+});
+// One-shot: resolves with the complete audio Buffer
+const audio = await synth.call('Hello from DashScope');
+// Or streaming input: streamingCall(text) / streamingFlush() / streamingComplete()
+```
+
+Voice cloning is available via `VoiceEnrollment` (`createVoice` / `listVoices` / `queryVoice` / `updateVoice` / `deleteVoice`), and realtime text-to-speech via `QwenTtsRealtime`.
 
 ## Configuration object
 

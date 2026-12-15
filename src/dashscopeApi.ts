@@ -18,12 +18,13 @@ import {
   TranscriptionOptions, TextEmbeddingOptions, ChatCompletionOptions, ModelsListOptions,
   ImageSynthesisOptions, VideoSynthesisOptions, MultiModalConversationOptions, CodeGenerationOptions,
   BatchTextEmbeddingOptions, MultiModalEmbeddingOptions, UnderstandingOptions, TextReRankOptions,
-  ImageGenerationOptions,
+  ImageGenerationOptions, QwenTranscriptionOptions,
   DeploymentOptions, AssistantCreateOptions,
   ThreadCreateOptions, MessageCreateOptions, RunCreateOptions,
 } from './types';
 import FineTune from './finetune';
 import Transcription from './audio/asr/transcription';
+import QwenTranscription from './audio/qwenAsr';
 import TextEmbedding from './embeddings/text-embedding';
 import BatchTextEmbedding from './embeddings/batchTextEmbedding';
 import MultiModalEmbedding from './embeddings/multimodalEmbedding';
@@ -110,46 +111,57 @@ class DashscopeApi {
     return new Deployments(this.configuration).scale(deployedModel, capacity);
   }
 
+  /** @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8). */
   createAssistant(options: AssistantCreateOptions) {
     return new Assistants(this.configuration).call(options);
   }
 
+  /** @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8). */
   listAssistants(options?: ListOptions) {
     return new Assistants(this.configuration).list(options || {});
   }
 
+  /** @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8). */
   getAssistant(id: string) {
     return new Assistants(this.configuration).get(id);
   }
 
+  /** @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8). */
   updateAssistant(id: string, data: Record<string, unknown>) {
     return new Assistants(this.configuration).update(id, data);
   }
 
+  /** @deprecated The Assistants API is deprecated (aligned with Python SDK v1.27.8). */
   deleteAssistant(id: string) {
     return new Assistants(this.configuration).delete(id);
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   createThread(options?: ThreadCreateOptions) {
     return new Threads(this.configuration).create(options || {});
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   getThread(id: string) {
     return new Threads(this.configuration).get(id);
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   createMessage(threadId: string, options: MessageCreateOptions) {
     return new Messages(this.configuration).create(threadId, options);
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   listMessages(threadId: string, options?: MessageListOptions) {
     return new Messages(this.configuration).list(threadId, options || {});
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   createRun(threadId: string, options: RunCreateOptions) {
     return new Runs(this.configuration).create(threadId, options);
   }
 
+  /** @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8). */
   getRun(threadId: string, runId: string) {
     return new Runs(this.configuration).get(threadId, runId);
   }
@@ -206,6 +218,11 @@ class DashscopeApi {
   /** Submit an async speech transcription job. */
   createTranscription(options: TranscriptionOptions) {
     return new Transcription(this.configuration).call(options);
+  }
+
+  /** Submit an async Qwen file transcription job (single `file_url`). */
+  createQwenTranscription(options: QwenTranscriptionOptions) {
+    return new QwenTranscription(this.configuration).call(options);
   }
 
   createEmbedding(options: TextEmbeddingOptions) {

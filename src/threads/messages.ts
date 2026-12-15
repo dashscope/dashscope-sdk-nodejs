@@ -1,6 +1,10 @@
 import BaseApi, { RequestOptions } from '../common/baseApi';
 import { MessageCreateOptions, MessageListOptions } from '../types';
 
+/**
+ * Thread messages API.
+ * @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8) and will be removed in a future release.
+ */
 class Messages extends BaseApi {
 
   protected sdkModule = 'assistants';

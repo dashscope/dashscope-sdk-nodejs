@@ -269,6 +269,24 @@ export interface TranscriptionOptions {
   wait_timeout?: number;
 }
 
+export interface QwenTranscriptionOptions {
+
+  /** Model id, e.g. `qwen3-asr-flash-filetrans`. */
+  model: string;
+
+  /** URL of the audio/video file to transcribe. */
+  file_url: string;
+
+  /**
+   * Maximum seconds to wait for the async transcription task to complete.
+   * Default is -1 (no timeout). When > 0, returns a timeout response on expiry.
+   */
+  wait_timeout?: number;
+
+  /** Model-specific extension parameters, passed through verbatim. */
+  [key: string]: unknown;
+}
+
 export interface TextEmbeddingOptions {
 
   /** Model id (aligned with Python `TextEmbedding.Models`). */

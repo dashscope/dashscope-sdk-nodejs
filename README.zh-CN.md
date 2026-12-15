@@ -108,9 +108,9 @@ export DASHSCOPE_API_KEY='YOUR-DASHSCOPE-API-KEY'
 | **向量** | 文本、批量、多模态向量 |
 | **理解与重排** | NLU、rerank |
 | **文件 / 模型 / 部署 / 微调** | 资源与生命周期 API |
-| **语音** | 异步转写、实时 ASR、翻译、TTS（WebSocket + Qwen HTTP） |
+| **语音** | 异步转写（含 Qwen 录音文件转写）、实时 ASR、翻译、TTS（WebSocket + CosyVoice v2 + Qwen HTTP/实时）、音色克隆 |
 | **Omni 实时** | 事件驱动的实时多模态对话（`OmniRealtimeConversation`，WebSocket） |
-| **Assistants & Threads** | 线程、消息、Run 等 |
+| **Assistants & Threads** | 线程、消息、Run 等（已废弃） |
 
 更多示例与字段说明见英文 [README.md](./README.md) 或源码与 `test/` 目录。
 

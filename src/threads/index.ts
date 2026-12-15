@@ -2,6 +2,10 @@ import BaseApi from '../common/baseApi';
 import type { RequestOptions } from '../common/baseApi';
 import { ThreadCreateOptions } from '../types';
 
+/**
+ * Threads API.
+ * @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8) and will be removed in a future release.
+ */
 class Threads extends BaseApi {
 
   protected service = 'threads';

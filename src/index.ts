@@ -13,12 +13,32 @@ import MultiModalConversation from './aigc/multimodalConversation';
 import CodeGeneration from './aigc/codeGeneration';
 import ImageGeneration, { ImageGenerationModels } from './aigc/imageGeneration';
 import Transcription from './audio/asr/transcription';
+import QwenTranscription from './audio/qwenAsr';
 import Recognition, { type RecognitionResult } from './audio/asr/recognition';
 import TranslationRecognizer from './audio/asr/translationRecognizer';
 import Vocabulary, { VocabularyServiceException } from './audio/asr/vocabulary';
 import AsrPhraseManager from './audio/asr/asrPhraseManager';
 import SpeechSynthesizer, { SpeechSynthesisResult, SpeechSynthesisResponse } from './audio/tts/speechSynthesizer';
 import QwenTtsSynthesizer from './audio/qwenTts/speechSynthesizer';
+import TtsV2Synthesizer, {
+  TtsV2AudioFormat,
+  type TtsV2AudioFormatSpec,
+  type TtsV2HotFix,
+  type TtsV2ResultCallback,
+  type TtsV2Options,
+} from './audio/ttsV2/speechSynthesizer';
+import VoiceEnrollment, {
+  VoiceEnrollmentException,
+  type CreateVoiceOptions,
+  type ListVoicesOptions,
+} from './audio/ttsV2/enrollment';
+import QwenTtsRealtime, {
+  QwenTtsAudioFormat,
+  type QwenTtsAudioFormatSpec,
+  type QwenTtsRealtimeCallback,
+  type QwenTtsRealtimeOptions,
+  type QwenTtsSessionOptions,
+} from './audio/qwenTtsRealtime';
 import OmniRealtimeConversation, {
   MultiModality,
   AudioFormat,
@@ -69,6 +89,7 @@ export {
   ImageGeneration,
   ImageGenerationModels,
   Transcription,
+  QwenTranscription,
   Recognition,
   type RecognitionResult,
   TranslationRecognizer,
@@ -77,6 +98,22 @@ export {
   AsrPhraseManager,
   SpeechSynthesizer,
   QwenTtsSynthesizer,
+  TtsV2Synthesizer,
+  TtsV2AudioFormat,
+  type TtsV2AudioFormatSpec,
+  type TtsV2HotFix,
+  type TtsV2ResultCallback,
+  type TtsV2Options,
+  VoiceEnrollment,
+  VoiceEnrollmentException,
+  type CreateVoiceOptions,
+  type ListVoicesOptions,
+  QwenTtsRealtime,
+  QwenTtsAudioFormat,
+  type QwenTtsAudioFormatSpec,
+  type QwenTtsRealtimeCallback,
+  type QwenTtsRealtimeOptions,
+  type QwenTtsSessionOptions,
   OmniRealtimeConversation,
   MultiModality,
   type MultiModalityValue,

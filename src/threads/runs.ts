@@ -4,6 +4,10 @@ import { RunCreateOptions } from '../types';
 
 const RUN_STATUS_FINAL = ['completed', 'failed', 'cancelled', 'expired'];
 
+/**
+ * Thread runs API.
+ * @deprecated The Assistants/Threads API is deprecated (aligned with Python SDK v1.27.8) and will be removed in a future release.
+ */
 class Runs extends BaseApi {
 
   protected service = 'threads';
