@@ -1,0 +1,80 @@
+/**
+ * Transport port: the only seam resources use to reach the network.
+ * Defined in core so neither resources nor protocols import axios/ws.
+ */
+import { DashScopeError } from './errors.js';
+
+export const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/** Shared deadline validation for Client and per-request overrides. */
+export function validateTimeoutMs(value: number, source: string): number {
+  if (!Number.isInteger(value) || value < 1 || value > MAX_TIMEOUT_MS) {
+    throw new DashScopeError(
+      `invalid ${source}: expected an integer in [1, ${MAX_TIMEOUT_MS}] milliseconds`,
+      { kind: 'configuration' },
+    );
+  }
+  return value;
+}
+
+/** Route category decides which configured service root a path joins. */
+export type RouteKind = 'native' | 'compatible';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+
+/** Single-owner byte stream delivered for `responseMode: 'stream'`. */
+export interface ByteStream extends AsyncIterable<Uint8Array> {
+  /** Release the underlying response immediately; idempotent. */
+  destroy(): void;
+}
+
+export interface RequestSpec {
+  route: RouteKind;
+  method: HttpMethod;
+  /** Relative path under the route's service root, starting with '/'. */
+  path: string;
+  query?: Readonly<Record<string, string>>;
+  /** Protocol admission headers (e.g. X-DashScope-SSE); never auth. */
+  headers?: Readonly<Record<string, string>>;
+  /** JSON body; serialized once by the transport. */
+  body?: unknown;
+  responseMode: 'json' | 'stream';
+  /**
+   * Explicit replay eligibility. Only idempotent read-only requests may
+   * set this; chat POST and every write stays false.
+   */
+  retryable: boolean;
+  /** Functional module tag for SDK identification headers. */
+  module: string;
+}
+
+export interface ResponseEnvelope {
+  status: number;
+  /** Lowercased header names; repeated headers joined with ', '. */
+  headers: Readonly<Record<string, string>>;
+  /** Server request id from `x-request-id`, when present. */
+  requestId?: string;
+  clientRequestId?: string;
+}
+
+export interface JsonResponse extends ResponseEnvelope {
+  /** External JSON is always received as unknown; codecs validate. */
+  body: unknown;
+}
+
+export interface StreamResponse extends ResponseEnvelope {
+  stream: ByteStream;
+}
+
+export interface RequestExecutionOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/** Implemented by transport/http; injected into resources by the Client. */
+export interface RequestPort {
+  json(spec: RequestSpec, options?: RequestExecutionOptions): Promise<JsonResponse>;
+  stream(spec: RequestSpec, options?: RequestExecutionOptions): Promise<StreamResponse>;
+  /** Abort in-flight work and release pooled connections; idempotent. */
+  close(): void;
+}

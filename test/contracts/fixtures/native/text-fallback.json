@@ -1,0 +1,8 @@
+{
+  "output": {
+    "text": "legacy text format",
+    "finish_reason": "stop"
+  },
+  "usage": { "input_tokens": 2, "output_tokens": 4, "total_tokens": 6 },
+  "request_id": "req-t"
+}

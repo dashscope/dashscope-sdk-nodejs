@@ -1,0 +1,61 @@
+{
+  "name": "dashscope-sdk-official",
+  "version": "2.0.0-beta.0",
+  "description": "DashScope (Alibaba Cloud Bailian) official Node.js SDK v2 — resource-oriented client aligned with the DashScope Python SDK v2 wire contract.",
+  "license": "Apache-2.0",
+  "main": "./lib/index.js",
+  "module": "./lib/index.mjs",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/index.d.mts",
+        "default": "./lib/index.mjs"
+      },
+      "require": {
+        "types": "./lib/index.d.ts",
+        "default": "./lib/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test scripts",
+    "test": "mocha",
+    "verify:artifact": "node scripts/verify-artifact.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "axios": "^1.7.9"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "mocha": "^11.0.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dashscope/dashscope-sdk-nodejs.git"
+  },
+  "keywords": [
+    "dashscope",
+    "bailian",
+    "qwen",
+    "llm",
+    "sdk"
+  ]
+}

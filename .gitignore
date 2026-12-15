@@ -1,0 +1,8 @@
+node_modules/
+lib/
+coverage/
+*.tgz
+.env
+.DS_Store
+*.log
+.artifact-check/

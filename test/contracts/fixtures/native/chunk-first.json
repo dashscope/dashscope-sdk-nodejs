@@ -1,0 +1,11 @@
+{
+  "output": {
+    "choices": [
+      {
+        "finish_reason": "null",
+        "message": { "role": "assistant", "content": "Hel" }
+      }
+    ]
+  },
+  "request_id": "req-s"
+}
