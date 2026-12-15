@@ -12,7 +12,7 @@ Keep **npm package version**, **Git tag**, and **GitHub Release** on the same se
 
 Pushing tag `v*` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml). The `npm-stage` job verifies the tag matches `package.json` version, runs the mocked test suite, builds, and **stages** the publish via [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (GitHub Actions OIDC, no access token). The trusted publisher is stage-only, so the version is not public yet:
 
-1. A maintainer approves the staged version with 2FA: npmjs.com package page → staged publishes → approve, or `npm stage approve dashscope-sdk-official@X.Y.Z` locally. Approval makes the version public and sets `latest`.
+1. A maintainer approves the staged version with 2FA via the npm CLI (npm >= 12): `npm stage list dashscope-sdk-official --registry https://registry.npmjs.org/` to get the stage-id, then `npm stage approve <stage-id> --registry https://registry.npmjs.org/` (interactive 2FA; Security Key follows the printed browser auth link, keep the process running). The npmjs.com package page → staged publishes → approve is equivalent. Approval makes the version public and sets `latest`.
 2. The `github-release` job creates the **GitHub Release** once staging succeeds (it may appear before you approve; approval is a human step and cannot run in CI).
 
 One-time setup on npmjs.com (requires interactive 2FA in the browser): package **Settings → Trusted Publisher → GitHub Actions**, fill in:
