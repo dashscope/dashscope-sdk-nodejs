@@ -5,6 +5,7 @@ v2 发布走 **GitHub Actions Trusted Publishing（OIDC）stage-only** 主路径
 ## 前置条件
 
 - G2 真实冒烟证据已登记（`test/contracts/README.md`），公开 beta 需维护者明确授权。
+- `package-lock.json` 的 `resolved` URL 必须指向公网 `registry.npmjs.org`：在内网镜像环境生成的 lock 会让 GitHub runner 的 `npm ci` 失败（EALLOWREMOTE/ETIMEDOUT）；修复时只重写 host，版本与 integrity 不变，并用干净 `npm ci` 验证。
 - `lib/` 不入库；`prepublishOnly` 在发布当次执行 `npm run build`，产物以发布当次构建为准。
 - Trusted Publisher 连接绑定本仓库 `.github/workflows/release.yml`（stage-only，两个 Allowed actions 均不勾）；连接创建后不可编辑，改勾选须删除重建。
 
