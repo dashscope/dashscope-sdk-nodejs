@@ -177,11 +177,94 @@ describe('config/resolve', () => {
     expectConfigurationError(
       () =>
         resolveConfig(
-          { protocol: 'openai' as 'native' },
+          { protocol: 'grpc' as 'native' },
           KEY_ENV,
         ),
       /protocol/,
     );
+  });
+
+  it('accepts the openai protocol on default gateways', () => {
+    const cfg = resolveConfig({ protocol: 'openai' }, KEY_ENV);
+    assert.equal(cfg.protocol, 'openai');
+    assert.equal(
+      cfg.roots.compatible,
+      'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    );
+  });
+
+  describe('protocolBaseURL', () => {
+    it('requires baseURL to be present', () => {
+      expectConfigurationError(
+        () =>
+          resolveConfig(
+            { protocolBaseURL: 'https://gw.example.com/compatible-mode/v1' },
+            KEY_ENV,
+          ),
+        /protocolBaseURL requires baseURL/,
+      );
+    });
+
+    it('is mandatory for openai on a custom gateway', () => {
+      expectConfigurationError(
+        () =>
+          resolveConfig(
+            {
+              protocol: 'openai',
+              baseURL: 'https://gw.example.com/api/v1',
+              apiKey: 'sk-gw',
+            },
+            {},
+          ),
+        /protocolBaseURL/,
+      );
+    });
+
+    it('names the compatible root verbatim; paths are never guessed', () => {
+      const cfg = resolveConfig(
+        {
+          protocol: 'openai',
+          baseURL: 'https://gw.example.com/api/v1',
+          protocolBaseURL: 'https://other.example.com/compatible-mode/v1/',
+          apiKey: 'sk-gw',
+        },
+        {},
+      );
+      assert.equal(cfg.roots.native, 'https://gw.example.com/api/v1');
+      assert.equal(
+        cfg.roots.compatible,
+        'https://other.example.com/compatible-mode/v1',
+      );
+      assert.equal(cfg.roots.usedLegacyGateway, false);
+    });
+
+    it('leaves the compatible root empty for native without it', () => {
+      const cfg = resolveConfig(
+        { baseURL: 'https://gw.example.com/api/v1', apiKey: 'sk-gw' },
+        {},
+      );
+      assert.equal(cfg.roots.compatible, '');
+    });
+
+    it('validates protocolBaseURL with the same HTTPS rules', () => {
+      for (const protocolBaseURL of [
+        'http://gw.example.com/compatible-mode/v1',
+        'https://user:pass@gw.example.com/compatible-mode/v1',
+        'https://gw.example.com/compatible-mode/v1?token=x',
+        'not a url',
+      ]) {
+        expectConfigurationError(() =>
+          resolveConfig(
+            {
+              baseURL: 'https://gw.example.com/api/v1',
+              protocolBaseURL,
+              apiKey: 'sk-gw',
+            },
+            {},
+          ),
+        );
+      }
+    });
   });
 
   describe('custom gateway', () => {

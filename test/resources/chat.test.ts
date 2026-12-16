@@ -105,6 +105,46 @@ describe('resources/chat', () => {
     );
   });
 
+  it('raises service for numeric business codes on HTTP 200', async () => {
+    await setup((_req, res) => {
+      res.writeHead(200);
+      res.end(JSON.stringify({ code: 429, message: 'throttled', request_id: 'req-n' }));
+    });
+    await assert.rejects(
+      () => chat.completions.create(input()),
+      (err: unknown) => {
+        assert.ok(isDashScopeError(err));
+        assert.equal(err.kind, 'service');
+        assert.equal(err.code, '429');
+        return true;
+      },
+    );
+  });
+
+  it('raises protocol for wire type drift in non-streaming completions', async () => {
+    await setup((_req, res) => {
+      res.writeHead(200);
+      res.end(
+        JSON.stringify({
+          output: {
+            choices: [
+              { finish_reason: 'stop', message: { role: 'assistant', content: 'hi' } },
+            ],
+          },
+          usage: { input_tokens: '5' },
+        }),
+      );
+    });
+    await assert.rejects(
+      () => chat.completions.create(input()),
+      (err: unknown) => {
+        assert.ok(isDashScopeError(err));
+        assert.equal(err.kind, 'protocol');
+        return true;
+      },
+    );
+  });
+
   it('streams chunks with the SSE header and incremental_output', async () => {
     await setup((_req, res) => {
       res.writeHead(200, {

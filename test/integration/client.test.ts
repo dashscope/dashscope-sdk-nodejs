@@ -30,6 +30,50 @@ describe('integration/client', () => {
     }
   });
 
+  it('mounts every GA resource on the public surface', () => {
+    const client = new Client(KEY);
+    try {
+      assert.equal(typeof client.multimodal.chat.create, 'function');
+      assert.equal(typeof client.multimodal.embeddings.create, 'function');
+      assert.equal(typeof client.embeddings.create, 'function');
+      assert.equal(typeof client.rerank.create, 'function');
+      assert.equal(typeof client.tokenization.count, 'function');
+      assert.equal(typeof client.decision.create, 'function');
+    } finally {
+      client.close();
+    }
+  });
+
+  it('constructs with the openai protocol and enforces protocolBaseURL on custom gateways', () => {
+    const client = new Client({ protocol: 'openai', ...KEY });
+    try {
+      assert.equal(typeof client.chat.completions.create, 'function');
+    } finally {
+      client.close();
+    }
+    assert.throws(
+      () =>
+        new Client({
+          protocol: 'openai',
+          baseURL: 'https://gw.example.com/api/v1',
+          apiKey: 'sk-gw',
+        }),
+      (err: unknown) => {
+        assert.ok(isDashScopeError(err));
+        assert.equal(err.kind, 'configuration');
+        assert.match(err.message, /protocolBaseURL/);
+        return true;
+      },
+    );
+    const gateway = new Client({
+      protocol: 'openai',
+      baseURL: 'https://gw.example.com/api/v1',
+      protocolBaseURL: 'https://gw.example.com/compatible-mode/v1',
+      apiKey: 'sk-gw',
+    });
+    gateway.close();
+  });
+
   it('fails fast on configuration errors at construction', () => {
     assert.throws(
       () => new Client({ region: 'mars-1', ...KEY }),

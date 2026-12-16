@@ -1,0 +1,7 @@
+{
+  "id": "chatcmpl-s1",
+  "object": "chat.completion.chunk",
+  "model": "qwen-plus",
+  "choices": [],
+  "usage": { "prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8 }
+}

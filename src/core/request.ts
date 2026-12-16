@@ -40,8 +40,9 @@ export interface RequestSpec {
   body?: unknown;
   responseMode: 'json' | 'stream';
   /**
-   * Explicit replay eligibility. Only idempotent read-only requests may
-   * set this; chat POST and every write stays false.
+   * Explicit replay eligibility, mirroring the anchor's request_api
+   * budget: plain JSON POSTs (embeddings, rerank, ...) may replay;
+   * chat POST and streaming calls stay false.
    */
   retryable: boolean;
   /** Functional module tag for SDK identification headers. */

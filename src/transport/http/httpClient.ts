@@ -25,7 +25,7 @@ import type {
   StreamResponse,
 } from '../../core/request.js';
 import { validateTimeoutMs } from '../../core/request.js';
-import { isRecord, isString } from '../../core/json.js';
+import { isRecord, isString, optErrorCode } from '../../core/json.js';
 import type { ResolvedConfig } from '../../config/resolve.js';
 import {
   USER_AGENT,
@@ -472,11 +472,25 @@ export class HttpClient implements RequestPort {
       } catch {
         // Keep the raw (possibly truncated) text.
       }
-      const code = isRecord(body) && isString(body['code']) ? body['code'] : undefined;
+      // Compatible-mode gateways nest the rejection under `error`
+      // (code may also arrive as OpenAI's `type`); top level wins.
+      const record = isRecord(body) ? body : undefined;
+      const nested =
+        record !== undefined && isRecord(record['error'])
+          ? record['error']
+          : undefined;
+      const code =
+        (record !== undefined ? optErrorCode(record, 'code') : undefined) ??
+        (nested !== undefined ? optErrorCode(nested, 'code') : undefined) ??
+        (nested !== undefined ? optErrorCode(nested, 'type') : undefined);
       const message =
-        isRecord(body) && isString(body['message'])
-          ? body['message']
-          : `HTTP ${response.status}`;
+        (record !== undefined && isString(record['message'])
+          ? record['message']
+          : undefined) ??
+        (nested !== undefined && isString(nested['message'])
+          ? nested['message']
+          : undefined) ??
+        `HTTP ${response.status}`;
       throw new DashScopeError(message, {
         kind: 'http',
         code,

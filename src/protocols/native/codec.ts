@@ -10,6 +10,18 @@
  */
 import { DashScopeError } from '../../core/errors.js';
 import { isRecord, isString, optString, optNumber } from '../../core/json.js';
+import {
+  assertNoBusinessError,
+  isTerminalChunk,
+  parseMessage,
+  parseSearchInfo,
+  parseUsage,
+} from '../completionParsing.js';
+import type {
+  ChatBuildOptions,
+  ChatProtocol,
+  ChatWireRequest,
+} from '../protocol.js';
 import type {
   ChatCompletion,
   ChatCompletionChunk,
@@ -21,9 +33,10 @@ import type {
   Delta,
   SearchInfo,
   StreamChoice,
-  ToolCall,
   Usage,
 } from '../chatContract.js';
+
+export { isTerminalChunk };
 
 export const NATIVE_CHAT_PATH = '/services/aigc/text-generation/generation';
 export const NATIVE_MULTIMODAL_PATH =
@@ -32,11 +45,7 @@ export const SSE_HEADERS: Readonly<Record<string, string>> = {
   'X-DashScope-SSE': 'enable',
 };
 
-export interface NativeChatRequest {
-  path: string;
-  body: Record<string, unknown>;
-  headers: Record<string, string>;
-}
+export type NativeChatRequest = ChatWireRequest;
 
 function invalidRequest(message: string): DashScopeError {
   return new DashScopeError(message, { kind: 'invalid_request' });
@@ -98,7 +107,7 @@ function translatePart(part: ContentPart): Record<string, unknown> {
   return out;
 }
 
-function translateToolCall(call: {
+export function translateToolCall(call: {
   id?: string;
   type: 'function';
   function: { name?: string; arguments: string };
@@ -112,7 +121,7 @@ function translateToolCall(call: {
   return out;
 }
 
-function translateMessage(message: ChatMessage): Record<string, unknown> {
+export function translateMessage(message: ChatMessage): Record<string, unknown> {
   if (!isRecord(message) || !isString(message.role) || message.role === '') {
     throw invalidRequest('each message requires a non-empty role');
   }
@@ -144,7 +153,7 @@ function translateMessage(message: ChatMessage): Record<string, unknown> {
   return out;
 }
 
-function hasMediaParts(messages: ChatMessage[]): boolean {
+export function hasMediaParts(messages: ChatMessage[]): boolean {
   return messages.some(
     (m) =>
       Array.isArray(m.content) &&
@@ -177,6 +186,7 @@ const PARAMETER_KEYS: ReadonlyArray<[keyof ChatCompletionCreateInput, string]> =
 export function buildChatRequest(
   input: ChatCompletionCreateInput,
   stream: boolean,
+  options?: ChatBuildOptions,
 ): NativeChatRequest {
   if (!isRecord(input)) {
     throw invalidRequest('chat input must be an object');
@@ -184,7 +194,10 @@ export function buildChatRequest(
   if (!isString(input.model) || input.model === '') {
     throw invalidRequest('model must be a non-empty string');
   }
-  if (!Array.isArray(input.messages) || input.messages.length === 0) {
+  if (
+    !Array.isArray(input.messages) ||
+    (input.messages.length === 0 && options?.allowEmptyMessages !== true)
+  ) {
     throw invalidRequest('messages must be a non-empty array');
   }
   const parameters: Record<string, unknown> = { result_format: 'message' };
@@ -220,9 +233,9 @@ export function buildChatRequest(
     input: { messages: input.messages.map(translateMessage) },
     parameters,
   };
-  const path = hasMediaParts(input.messages)
-    ? NATIVE_MULTIMODAL_PATH
-    : NATIVE_CHAT_PATH;
+  const path =
+    options?.path ??
+    (hasMediaParts(input.messages) ? NATIVE_MULTIMODAL_PATH : NATIVE_CHAT_PATH);
   return {
     path,
     body,
@@ -231,151 +244,8 @@ export function buildChatRequest(
 }
 
 // ---------------------------------------------------------------------------
-// Response parsing
+// Response parsing (shared helpers live in ../completionParsing.ts)
 // ---------------------------------------------------------------------------
-
-function assertNoBusinessError(
-  body: Record<string, unknown>,
-  requestId?: string,
-): void {
-  const code = body['code'];
-  if (isString(code) && code !== '') {
-    throw new DashScopeError(
-      isString(body['message']) ? body['message'] : code,
-      {
-        kind: 'service',
-        code,
-        requestId: optString(body, 'request_id') ?? requestId,
-        body,
-      },
-    );
-  }
-}
-
-function parseToolCalls(value: unknown): ToolCall[] | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (!Array.isArray(value)) {
-    throw protocolError('tool_calls must be an array');
-  }
-  return value.map((raw) => {
-    if (!isRecord(raw)) {
-      throw protocolError('each tool call must be an object');
-    }
-    const fn = raw['function'];
-    if (fn !== undefined && !isRecord(fn)) {
-      throw protocolError('tool call function must be an object');
-    }
-    const call: ToolCall = {
-      type: 'function',
-      function: {
-        arguments: (fn && optString(fn, 'arguments')) ?? '',
-      },
-    };
-    const name = fn && optString(fn, 'name');
-    if (name !== undefined) call.function.name = name;
-    const id = optString(raw, 'id');
-    if (id !== undefined) call.id = id;
-    const index = optNumber(raw, 'index');
-    if (index !== undefined) call.index = index;
-    return call;
-  });
-}
-
-/** Flatten list-form text content; keep non-text parts separately. */
-function normalizeContent(raw: unknown): {
-  content: string | null | undefined;
-  contentParts?: Array<Record<string, unknown>>;
-} {
-  if (raw === undefined || raw === null || isString(raw)) {
-    return { content: raw as string | null | undefined };
-  }
-  if (!Array.isArray(raw)) {
-    throw protocolError('message content must be a string, list, or null');
-  }
-  const texts: string[] = [];
-  const media: Array<Record<string, unknown>> = [];
-  for (const part of raw) {
-    if (isRecord(part) && isString(part['text'])) {
-      texts.push(part['text']);
-    } else if (isRecord(part)) {
-      media.push(part);
-    }
-  }
-  const result: { content: string | null; contentParts?: Array<Record<string, unknown>> } = {
-    content: texts.length > 0 ? texts.join('') : null,
-  };
-  if (media.length > 0) {
-    result.contentParts = media;
-  }
-  return result;
-}
-
-function parseMessage(raw: unknown): ChatCompletionMessage {
-  if (!isRecord(raw)) {
-    throw protocolError('choice message must be an object');
-  }
-  const { content, contentParts } = normalizeContent(raw['content']);
-  const message: ChatCompletionMessage = {
-    role: optString(raw, 'role') ?? 'assistant',
-  };
-  if (content !== undefined) message.content = content;
-  if (contentParts !== undefined) message.contentParts = contentParts;
-  const reasoning = optString(raw, 'reasoning_content');
-  if (reasoning !== undefined) message.reasoningContent = reasoning;
-  const signature = optString(raw, 'reasoning_signature');
-  if (signature !== undefined) message.reasoningSignature = signature;
-  const toolCalls = parseToolCalls(raw['tool_calls']);
-  if (toolCalls !== undefined) message.toolCalls = toolCalls;
-  return message;
-}
-
-function parseUsage(raw: unknown): Usage | undefined {
-  if (raw === undefined || raw === null) {
-    return undefined;
-  }
-  if (!isRecord(raw)) {
-    throw protocolError('usage must be an object');
-  }
-  const usage: Usage = {
-    inputTokens: optNumber(raw, 'input_tokens') ?? 0,
-    outputTokens: optNumber(raw, 'output_tokens') ?? 0,
-    totalTokens: optNumber(raw, 'total_tokens') ?? 0,
-  };
-  // Service-specific counters pass through under their wire keys.
-  for (const [key, value] of Object.entries(raw)) {
-    if (key !== 'input_tokens' && key !== 'output_tokens' && key !== 'total_tokens') {
-      usage[key] = value;
-    }
-  }
-  return usage;
-}
-
-function parseSearchInfo(raw: unknown): SearchInfo | undefined {
-  if (raw === undefined || raw === null) {
-    return undefined;
-  }
-  if (!isRecord(raw)) {
-    throw protocolError('search_info must be an object');
-  }
-  const results = raw['search_results'];
-  const searchResults = Array.isArray(results)
-    ? results.filter(isRecord).map((r) => {
-        const item: SearchInfo['searchResults'][number] = {};
-        const title = optString(r, 'title');
-        if (title !== undefined) item.title = title;
-        const url = optString(r, 'url');
-        if (url !== undefined) item.url = url;
-        const siteName = optString(r, 'site_name');
-        if (siteName !== undefined) item.siteName = siteName;
-        const index = optNumber(r, 'index');
-        if (index !== undefined) item.index = index;
-        return item;
-      })
-    : [];
-  return { searchResults };
-}
 
 interface RawChoice {
   index: number;
@@ -460,13 +330,20 @@ export function parseCompletion(
     throw protocolError('completion body must be an object');
   }
   assertNoBusinessError(payload, requestId);
-  const output = outputOf(payload);
-  const choices: Choice[] = canonicalChoices(output).map((raw) => {
-    const choice: Choice = { index: raw.index, message: raw.message };
-    if (raw.finishReason !== undefined) choice.finishReason = raw.finishReason;
-    return choice;
-  });
-  return { ...envelopeFields(payload, output, requestId), choices };
+  try {
+    const output = outputOf(payload);
+    const choices: Choice[] = canonicalChoices(output).map((raw) => {
+      const choice: Choice = { index: raw.index, message: raw.message };
+      if (raw.finishReason !== undefined) choice.finishReason = raw.finishReason;
+      return choice;
+    });
+    return { ...envelopeFields(payload, output, requestId), choices };
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw protocolError(cause.message);
+    }
+    throw cause;
+  }
 }
 
 export function parseChunk(
@@ -477,27 +354,31 @@ export function parseChunk(
     throw protocolError('chunk body must be an object');
   }
   assertNoBusinessError(payload, requestId);
-  const output = outputOf(payload);
-  const choices: StreamChoice[] = canonicalChoices(output).map((raw) => {
-    // Stream frames carry `message` on the native wire; expose as delta.
-    const delta: Delta = { ...raw.message };
-    const choice: StreamChoice = { index: raw.index, delta };
-    if (raw.finishReason !== undefined) choice.finishReason = raw.finishReason;
-    return choice;
-  });
-  return { ...envelopeFields(payload, output, requestId), choices };
+  try {
+    const output = outputOf(payload);
+    const choices: StreamChoice[] = canonicalChoices(output).map((raw) => {
+      // Stream frames carry `message` on the native wire; expose as delta.
+      const delta: Delta = { ...raw.message };
+      const choice: StreamChoice = { index: raw.index, delta };
+      if (raw.finishReason !== undefined) choice.finishReason = raw.finishReason;
+      return choice;
+    });
+    return { ...envelopeFields(payload, output, requestId), choices };
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw protocolError(cause.message);
+    }
+    throw cause;
+  }
 }
 
-/**
- * Protocol evidence that the stream finished: a non-empty finish_reason
- * (the literal string "null" is not evidence). EOF without evidence is a
- * protocol error, never an implicit success.
- */
-export function isTerminalChunk(chunk: ChatCompletionChunk): boolean {
-  return chunk.choices.some(
-    (choice) =>
-      choice.finishReason !== undefined &&
-      choice.finishReason !== '' &&
-      choice.finishReason !== 'null',
-  );
-}
+/** Native adapter handed to the chat resource by the Client. */
+export const nativeProtocol: ChatProtocol = {
+  name: 'native',
+  route: 'native',
+  multimodalPath: NATIVE_MULTIMODAL_PATH,
+  buildChatRequest,
+  parseCompletion,
+  parseChunk,
+  isTerminalChunk,
+};

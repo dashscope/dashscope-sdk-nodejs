@@ -31,6 +31,7 @@ export type {
   ToolFunction,
   ToolChoice,
   ChatCompletionCreateInput,
+  MultimodalChatCreateInput,
   Usage,
   SearchResult,
   SearchInfo,
@@ -41,3 +42,31 @@ export type {
   StreamChoice,
   ChatCompletionChunk,
 } from './protocols/chatContract.js';
+export type {
+  EmbeddingCreateInput,
+  Embedding,
+  EmbeddingResponse,
+} from './resources/embeddings/codec.js';
+export type {
+  MultimodalEmbeddingItem,
+  MultimodalEmbeddingCreateInput,
+} from './resources/multimodal/embeddings.js';
+export type {
+  RerankCreateInput,
+  RerankDocument,
+  RerankResult,
+  RerankResponse,
+} from './resources/rerank/index.js';
+export type {
+  TokenizationCountInput,
+  TokenCount,
+} from './resources/tokenization/index.js';
+export type {
+  ChoiceQuestion,
+  NoulQuestion,
+  ScoreQuestion,
+  QuestionInput,
+  DecisionCreateInput,
+  DecisionAnswer,
+  DecisionResponse,
+} from './resources/decision/index.js';

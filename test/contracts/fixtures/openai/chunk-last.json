@@ -1,0 +1,12 @@
+{
+  "id": "chatcmpl-s1",
+  "object": "chat.completion.chunk",
+  "model": "qwen-plus",
+  "choices": [
+    {
+      "index": 0,
+      "delta": { "content": "lo!" },
+      "finish_reason": "stop"
+    }
+  ]
+}

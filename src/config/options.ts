@@ -3,8 +3,8 @@
  * so `index.ts` can re-export them without pulling in runtime logic.
  */
 
-/** Wire protocol. The first slice only ships the accepted native protocol. */
-export type Protocol = 'native';
+/** Wire protocol for the chat family. */
+export type Protocol = 'native' | 'openai';
 
 export interface ClientOptions {
   /** DashScope API key. Falls back to `DASHSCOPE_API_KEY` for default gateways. */
@@ -19,7 +19,14 @@ export interface ClientOptions {
    * environment credentials and workspace are not inherited.
    */
   baseURL?: string;
-  /** Wire protocol; only `'native'` is accepted in this release. */
+  /**
+   * Compatible-mode (OpenAI) service root on a custom gateway. Requires
+   * `baseURL`; same HTTPS/no-userinfo/no-query rules. Without it the
+   * compatible route stays unconfigured on custom gateways, and
+   * `protocol: 'openai'` fails at construction.
+   */
+  protocolBaseURL?: string;
+  /** Wire protocol for chat; defaults to `'native'`. */
   protocol?: Protocol;
   /**
    * Whole-request deadline in milliseconds, covering connect, retry

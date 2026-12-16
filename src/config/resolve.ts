@@ -52,12 +52,17 @@ export function resolveConfig(
   options: ClientOptions = {},
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): ResolvedConfig {
-  if (options.protocol !== undefined && options.protocol !== 'native') {
+  if (
+    options.protocol !== undefined &&
+    options.protocol !== 'native' &&
+    options.protocol !== 'openai'
+  ) {
     throw new DashScopeError(
-      `invalid protocol "${String(options.protocol)}": only "native" is supported in this release`,
+      `invalid protocol "${String(options.protocol)}": expected "native" or "openai"`,
       { kind: 'configuration' },
     );
   }
+  const protocol: Protocol = options.protocol ?? 'native';
 
   const timeoutMs =
     options.timeoutMs !== undefined
@@ -74,9 +79,26 @@ export function resolveConfig(
     options.baseURL ??
     envValue(env, 'DASHSCOPE_BASE_URL', 'DASHSCOPE_HTTP_BASE_URL');
 
+  if (options.protocolBaseURL !== undefined && baseURLRaw === undefined) {
+    throw new DashScopeError(
+      'protocolBaseURL requires baseURL; it names the compatible-mode root of a custom gateway',
+      { kind: 'configuration' },
+    );
+  }
+
   if (baseURLRaw !== undefined) {
     // Custom gateway: HTTPS + explicit apiKey; no env key/workspace inheritance.
     const baseURL = validateBaseURL(baseURLRaw);
+    const protocolBaseURL =
+      options.protocolBaseURL !== undefined
+        ? validateBaseURL(options.protocolBaseURL)
+        : undefined;
+    if (protocol === 'openai' && protocolBaseURL === undefined) {
+      throw new DashScopeError(
+        'protocol "openai" with a custom baseURL requires protocolBaseURL (the compatible-mode service root)',
+        { kind: 'configuration' },
+      );
+    }
     if (options.apiKey === undefined || options.apiKey.trim() === '') {
       throw new DashScopeError(
         'a custom baseURL requires an explicit apiKey; environment credentials are not inherited',
@@ -87,9 +109,9 @@ export function resolveConfig(
       apiKey: options.apiKey,
       workspace: undefined,
       region,
-      protocol: 'native',
+      protocol,
       timeoutMs,
-      roots: resolveServiceRoots(undefined, region, baseURL),
+      roots: resolveServiceRoots(undefined, region, baseURL, protocolBaseURL),
       customGateway: true,
     };
   }
@@ -112,7 +134,7 @@ export function resolveConfig(
     apiKey,
     workspace,
     region,
-    protocol: 'native',
+    protocol,
     timeoutMs,
     roots: resolveServiceRoots(workspace, region),
     customGateway: false,

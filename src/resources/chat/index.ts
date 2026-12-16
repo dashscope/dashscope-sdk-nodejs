@@ -6,23 +6,24 @@
  * Promise resolves after HTTP status admission; in-stream failures
  * reach the consumer. Chat POST is never auto-replayed.
  */
-import type {
-  RequestPort,
-  RequestSpec,
-} from '../../core/request.js';
+import type { RequestPort } from '../../core/request.js';
 import type { RequestOptions } from '../../config/options.js';
 import type {
   ChatCompletion,
   ChatCompletionCreateInput,
 } from '../../protocols/chatContract.js';
-import { buildChatRequest, parseCompletion } from '../../protocols/native/codec.js';
-import { ChatStream } from './stream.js';
+import type { ChatProtocol } from '../../protocols/protocol.js';
+import { nativeProtocol } from '../../protocols/native/codec.js';
+import { executeChat } from './completions.js';
+import { type ChatStream } from './stream.js';
 
 export class ChatCompletions {
   #port: RequestPort;
+  #protocol: ChatProtocol;
 
-  constructor(port: RequestPort) {
+  constructor(port: RequestPort, protocol: ChatProtocol = nativeProtocol) {
     this.#port = port;
+    this.#protocol = protocol;
   }
 
   create(
@@ -41,34 +42,14 @@ export class ChatCompletions {
     input: ChatCompletionCreateInput,
     options?: RequestOptions,
   ): Promise<ChatCompletion | ChatStream> {
-    const stream = input.stream === true;
-    const request = buildChatRequest(input, stream);
-    const spec: RequestSpec = {
-      route: 'native',
-      method: 'POST',
-      path: request.path,
-      headers: request.headers,
-      body: request.body,
-      responseMode: stream ? 'stream' : 'json',
-      retryable: false,
-      module: 'aigc',
-    };
-    if (!stream) {
-      const response = await this.#port.json(spec, options);
-      return parseCompletion(response.body, response.requestId);
-    }
-    const response = await this.#port.stream(spec, options);
-    return new ChatStream(response.stream, {
-      requestId: response.requestId,
-      clientRequestId: response.clientRequestId,
-    });
+    return executeChat(this.#port, this.#protocol, input, options);
   }
 }
 
 export class Chat {
   readonly completions: ChatCompletions;
 
-  constructor(port: RequestPort) {
-    this.completions = new ChatCompletions(port);
+  constructor(port: RequestPort, protocol: ChatProtocol = nativeProtocol) {
+    this.completions = new ChatCompletions(port, protocol);
   }
 }

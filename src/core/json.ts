@@ -48,3 +48,22 @@ export function optNumber(
   }
   return value;
 }
+
+/**
+ * Business error code: gateways type it as string or number (anchor
+ * errors.py uses a truthy check). Absent/null/empty pass; other types
+ * are not an error envelope.
+ */
+export function optErrorCode(
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = record[key];
+  if (isString(value) && value !== '') {
+    return value;
+  }
+  if (isNumber(value)) {
+    return String(value);
+  }
+  return undefined;
+}

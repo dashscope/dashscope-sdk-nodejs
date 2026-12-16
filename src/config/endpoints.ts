@@ -127,16 +127,21 @@ export interface ServiceRoots {
 /**
  * Resolve default service roots from workspace/region. `baseURL`, when
  * set, is the native service root verbatim (validated by the caller);
- * the compatible root must then be provided explicitly by the caller —
- * paths are never guessed onto a custom gateway.
+ * the compatible root must then be provided explicitly via
+ * `protocolBaseURL` — paths are never guessed onto a custom gateway.
  */
 export function resolveServiceRoots(
   workspace: string | undefined,
   region: Region,
   baseURL?: string,
+  protocolBaseURL?: string,
 ): ServiceRoots {
   if (baseURL !== undefined) {
-    return { native: baseURL, compatible: '', usedLegacyGateway: false };
+    return {
+      native: baseURL,
+      compatible: protocolBaseURL ?? '',
+      usedLegacyGateway: false,
+    };
   }
   let host: string;
   let usedLegacyGateway = false;

@@ -119,8 +119,28 @@ export interface ChatCompletionCreateInput {
   enableSearch?: boolean;
   /** Wire-format search options, passed through verbatim. */
   searchOptions?: Record<string, unknown>;
+  /**
+   * Stream frame shape. `false` asks for cumulative snapshots: models
+   * that only stream incrementally get a client-side merge (each yielded
+   * chunk carries the whole text so far); exempt models honor the flag
+   * server-side. Compatible protocols always merge client-side.
+   */
+  incrementalOutput?: boolean;
   /** Escape hatch merged into `parameters` last; wire keys verbatim. */
   extraParameters?: Record<string, unknown>;
+}
+
+/**
+ * Input for `client.multimodal.chat.create`: the explicit escape hatch
+ * to the multimodal-generation endpoint. `messages` may be omitted or
+ * empty only on the native protocol, where `extraInput` can carry the
+ * whole input bag instead.
+ */
+export interface MultimodalChatCreateInput
+  extends Omit<ChatCompletionCreateInput, 'messages'> {
+  messages?: ChatMessage[];
+  /** Native-protocol-only extra `input` fields, merged verbatim. */
+  extraInput?: Record<string, unknown>;
 }
 
 /** Token usage; service-specific counters pass through under wire keys. */

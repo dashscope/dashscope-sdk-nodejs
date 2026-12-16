@@ -6,19 +6,38 @@
  * protocol evidence (a real finish_reason); a bare EOF or `[DONE]`
  * without evidence is a protocol error, never an implicit success.
  * The first termination cause wins: later failures do not replace it.
+ *
+ * Every parsed chunk is folded into an internal accumulator, so
+ * `getFinalMessage()` can serve the aggregated completion: before
+ * iteration starts it drains the stream exclusively (concurrent callers
+ * share one Promise); during active iteration it rejects (draining from
+ * inside the consumer would self-deadlock); after the stream drained it
+ * reads the cache. Failure or early close never yields a pseudo-complete
+ * result.
  */
 import {
   DashScopeError,
   toDashScopeError,
 } from '../../core/errors.js';
 import type { ByteStream } from '../../core/request.js';
-import type { ChatCompletionChunk } from '../../protocols/chatContract.js';
+import type {
+  ChatCompletion,
+  ChatCompletionChunk,
+} from '../../protocols/chatContract.js';
+import type { ChatProtocol } from '../../protocols/protocol.js';
+import { nativeProtocol } from '../../protocols/native/codec.js';
 import { decodeSse, type SseEvent } from '../../transport/sse/decoder.js';
-import { parseChunk, isTerminalChunk } from '../../protocols/native/codec.js';
+import { ChatAggregator } from './aggregate.js';
 
 export interface ChatStreamContext {
   requestId?: string;
   clientRequestId?: string;
+  /** Chunk parsing/termination evidence; defaults to the native wire. */
+  protocol?: Pick<ChatProtocol, 'parseChunk' | 'isTerminalChunk'>;
+  /** Yield cumulative snapshots merged client-side from incremental deltas. */
+  mergeIncremental?: boolean;
+  /** The server itself streams cumulative snapshots (wire flag false). */
+  serverCumulative?: boolean;
 }
 
 export class ChatStream
@@ -27,15 +46,26 @@ export class ChatStream
   #source: ByteStream;
   #sse: AsyncIterator<SseEvent>;
   #context: ChatStreamContext;
+  #protocol: Pick<ChatProtocol, 'parseChunk' | 'isTerminalChunk'>;
+  #merge: boolean;
+  #serverCumulative: boolean;
+  #aggregator = new ChatAggregator();
   #iteratorTaken = false;
   #pending = false;
   #terminal = false;
   #finished = false;
+  /** True only after EOF/[DONE] with terminal evidence, not after close(). */
+  #drained = false;
+  #closedEarly = false;
   #error: DashScopeError | undefined;
+  #finalPromise: Promise<ChatCompletion> | undefined;
 
   constructor(source: ByteStream, context: ChatStreamContext = {}) {
     this.#source = source;
     this.#context = context;
+    this.#protocol = context.protocol ?? nativeProtocol;
+    this.#merge = context.mergeIncremental === true;
+    this.#serverCumulative = context.serverCumulative === true;
     this.#sse = decodeSse(source)[Symbol.asyncIterator]();
   }
 
@@ -48,6 +78,16 @@ export class ChatStream
     }
     this.#iteratorTaken = true;
     return this;
+  }
+
+  /**
+   * True when each frame carries the whole text so far, not a delta.
+   * Callers appending frames to a terminal must check this: writing
+   * cumulative frames in sequence repeats the answer ("Hi" + "Hi!"
+   * comes out as "HiHi!").
+   */
+  get cumulative(): boolean {
+    return this.#merge || this.#serverCumulative;
   }
 
   async next(): Promise<IteratorResult<ChatCompletionChunk>> {
@@ -86,6 +126,9 @@ export class ChatStream
         // A graceful close() while a read was pending ends iteration too.
         if (this.#terminal || this.#finished) {
           this.#finished = true;
+          if (this.#terminal && !this.#closedEarly) {
+            this.#drained = true;
+          }
           return { done: true, value: undefined };
         }
         throw new DashScopeError(
@@ -96,6 +139,9 @@ export class ChatStream
       if (event.data === '[DONE]') {
         if (this.#terminal || this.#finished) {
           this.#finished = true;
+          if (this.#terminal && !this.#closedEarly) {
+            this.#drained = true;
+          }
           return { done: true, value: undefined };
         }
         throw new DashScopeError(
@@ -113,16 +159,77 @@ export class ChatStream
           cause,
         });
       }
-      const chunk = parseChunk(payload, this.#context.requestId);
-      if (isTerminalChunk(chunk)) {
+      const chunk = this.#protocol.parseChunk(payload, this.#context.requestId);
+      if (this.#protocol.isTerminalChunk(chunk)) {
         this.#terminal = true;
+      }
+      this.#aggregator.push(chunk);
+      if (this.#merge) {
+        return {
+          done: false,
+          value: { ...chunk, choices: this.#aggregator.cumulativeChoices(chunk) },
+        };
       }
       return { done: false, value: chunk };
     }
   }
 
+  /**
+   * The aggregated completion. Before iteration starts this drains the
+   * stream exclusively; concurrent calls share one Promise. During
+   * active iteration it rejects; after a failure or early close it
+   * rejects instead of fabricating a complete result.
+   */
+  getFinalMessage(): Promise<ChatCompletion> {
+    if (this.#error !== undefined) {
+      return Promise.reject(this.#error);
+    }
+    if (this.#drained) {
+      return Promise.resolve(this.#aggregator.final(this.#serverCumulative));
+    }
+    if (this.#finalPromise !== undefined) {
+      return this.#finalPromise;
+    }
+    if (this.#closedEarly || this.#finished) {
+      return Promise.reject(
+        new DashScopeError(
+          'stream closed before completion; the final message is unavailable',
+          { kind: 'closed', ...this.#context },
+        ),
+      );
+    }
+    if (this.#iteratorTaken) {
+      return Promise.reject(
+        new DashScopeError(
+          'getFinalMessage() cannot run while iteration is in progress; drain the stream first',
+          { kind: 'invalid_request', ...this.#context },
+        ),
+      );
+    }
+    this.#iteratorTaken = true;
+    this.#finalPromise = this.#drain();
+    return this.#finalPromise;
+  }
+
+  async #drain(): Promise<ChatCompletion> {
+    for (;;) {
+      const { done } = await this.next();
+      if (done) break;
+    }
+    if (!this.#drained) {
+      throw new DashScopeError(
+        'stream closed before completion; the final message is unavailable',
+        { kind: 'closed', ...this.#context },
+      );
+    }
+    return this.#aggregator.final(this.#serverCumulative);
+  }
+
   /** Cancel immediately; idempotent. Iteration ends gracefully afterwards. */
   close(): void {
+    if (!this.#drained) {
+      this.#closedEarly = true;
+    }
     this.#source.destroy();
     if (this.#error === undefined) {
       this.#finished = true;

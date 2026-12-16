@@ -6,16 +6,36 @@
 import type { ClientOptions } from './config/options.js';
 import { resolveConfig } from './config/resolve.js';
 import { HttpClient } from './transport/http/httpClient.js';
+import type { ChatProtocol } from './protocols/protocol.js';
+import { nativeProtocol } from './protocols/native/codec.js';
+import { openaiProtocol } from './protocols/openai/codec.js';
 import { Chat } from './resources/chat/index.js';
+import { Multimodal } from './resources/multimodal/index.js';
+import { Embeddings } from './resources/embeddings/index.js';
+import { Rerank } from './resources/rerank/index.js';
+import { Tokenization } from './resources/tokenization/index.js';
+import { Decision } from './resources/decision/index.js';
 
 export class Client {
   readonly chat: Chat;
+  readonly multimodal: Multimodal;
+  readonly embeddings: Embeddings;
+  readonly rerank: Rerank;
+  readonly tokenization: Tokenization;
+  readonly decision: Decision;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
     const config = resolveConfig(options);
     this.#http = new HttpClient(config);
-    this.chat = new Chat(this.#http);
+    const protocol: ChatProtocol =
+      config.protocol === 'openai' ? openaiProtocol : nativeProtocol;
+    this.chat = new Chat(this.#http, protocol);
+    this.multimodal = new Multimodal(this.#http, protocol);
+    this.embeddings = new Embeddings(this.#http);
+    this.rerank = new Rerank(this.#http);
+    this.tokenization = new Tokenization(this.#http);
+    this.decision = new Decision(this.#http);
   }
 
   /**

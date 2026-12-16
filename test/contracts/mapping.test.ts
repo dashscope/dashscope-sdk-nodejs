@@ -26,6 +26,18 @@ describe('contracts registry', () => {
     }
   });
 
+  it('keeps every openai fixture parseable', () => {
+    const dir = join(contractsDir, 'fixtures/openai');
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+    assert.ok(files.length >= 4, 'expected the openai fixture set');
+    for (const file of files) {
+      assert.doesNotThrow(
+        () => JSON.parse(readFileSync(join(dir, file), 'utf8')),
+        `fixture ${file}`,
+      );
+    }
+  });
+
   it('registers the mapping with all five status buckets', () => {
     const mapping = readFileSync(join(contractsDir, 'README.md'), 'utf8');
     for (const bucket of [
