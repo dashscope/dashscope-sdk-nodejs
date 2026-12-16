@@ -67,9 +67,8 @@
 ## deferred（GA / 后续切片）
 
 - anthropic 兼容协议（openai 已落地；anthropic 待后续切片）
-- 其余资源（audio、files、finetune、models、threads/assistants、jobs 批量等）
+- 其余资源（audio、files、finetune、models、jobs 批量等）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
-- strictValidation 模式与 settings 全局 facade
 - 错误码离线诊断（devkit.diagnosis）
 
 ## out-of-scope（首切明确不做）
@@ -77,3 +76,5 @@
 - 通用 raw 请求逃生舱、第三方连接池注入
 - 1.x 兼容表面（BaseApi/Configuration/GenerationResult 一律不引入）
 - /v2 子路径导出（包根入口即 v2）
+- Assistants/Threads（指引 §3.2 排除，不迁入 v2）
+- strictValidation 模式与 settings 全局 facade（指引 §4 不新增全局校验模式）
