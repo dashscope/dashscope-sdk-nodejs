@@ -1,0 +1,108 @@
+name: Release (v2)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  npm-stage:
+    runs-on: ubuntu-latest
+    permissions:
+      # Required for npm Trusted Publishing (OIDC); no access token needed.
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Ensure npm supports Trusted Publishing and stage CLI
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify tag matches package version
+        run: |
+          PKG_VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$PKG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
+
+      # 防串线：tag 提交必须属于 v2 主线历史。1.x 归档 tags 与 v2 无共同祖先，
+      # 误推旧线 tag 会在此失败，而不是进入发布。
+      - name: Verify tag commit belongs to v2 mainline
+        run: |
+          git fetch origin main --no-tags
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Tag $GITHUB_REF_NAME ($GITHUB_SHA) is not on the v2 mainline history" >&2
+            exit 1
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      # prepublishOnly runs the build; auth is via GitHub OIDC, no NODE_AUTH_TOKEN.
+      # The trusted publisher is stage-only: a maintainer must approve with 2FA
+      # (`npm stage approve <stage-id>`) before the version becomes public.
+      # Prereleases go to the `next` dist-tag explicitly; `latest` stays on 1.x
+      # until a separate GA approval moves it.
+      - name: Stage publish to npm (Trusted Publishing)
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          case "$VERSION" in
+            *-*) DIST_TAG=next ;;
+            *)   DIST_TAG=latest ;;
+          esac
+          npm stage publish --tag "$DIST_TAG" --registry https://registry.npmjs.org/
+          echo "Staged with dist-tag '$DIST_TAG'. Approve with 2FA to make the version public."
+
+  github-release:
+    needs: npm-stage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # v2 与 1.x 无共同祖先，不用跨版本自动对比生成 notes；
+      # Release 正文取 CHANGELOG 对应版本小节（含迁移与兼容边界）。
+      - name: Extract CHANGELOG section for this version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v header="## $VERSION" '
+            index($0, header) == 1 { found = 1; next }
+            /^## / { found = 0 }
+            found { print }
+          ' CHANGELOG.md > release-body.md
+          if [ ! -s release-body.md ]; then
+            echo "No CHANGELOG section found for $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Create GitHub Release for tag
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-body.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
