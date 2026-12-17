@@ -29,6 +29,12 @@ export const PROTOCOL_PATHS = {
   anthropic: '/apps/anthropic',
 } as const;
 
+/** Websocket paths under the gateway host (anchor WS_*_PATH). */
+export const WS_PATHS = {
+  inference: '/api-ws/v1/inference',
+  realtime: '/api-ws/v1/realtime',
+} as const;
+
 const LEGACY_GATEWAY_HOSTS: Readonly<Record<Region, string>> = {
   'cn-beijing': 'https://dashscope.aliyuncs.com',
   'ap-southeast-1': 'https://dashscope-intl.aliyuncs.com',
@@ -113,6 +119,26 @@ function emitLegacyNotice(host: string): void {
       'recommended workspace-scoped gateway: set DASHSCOPE_WORKSPACE or pass workspace.',
     'DashScopeLegacyGatewayWarning',
   );
+}
+
+/**
+ * Default websocket endpoint (anchor workspace_ws_url): the MaaS gateway
+ * serves websocket under the same host as HTTP; without a workspace the
+ * region's legacy shared gateway is used with the same one-time notice.
+ */
+export function resolveWsBaseURL(
+  workspace: string | undefined,
+  region: Region,
+  path: string,
+): string {
+  if (workspace !== undefined) {
+    return `wss://${validateWorkspace(workspace)}.${region}.maas.aliyuncs.com${path}`;
+  }
+  // Same hosts as HTTP, only the scheme differs (anchor keeps two tables
+  // with identical hosts; deriving avoids drift when regions change).
+  const host = LEGACY_GATEWAY_HOSTS[region].replace(/^https:/, 'wss:');
+  emitLegacyNotice(host);
+  return host + path;
 }
 
 export interface ServiceRoots {
