@@ -108,6 +108,7 @@
 | fineTunes/deployments wait 单位与上界 | 秒，无上界 | 毫秒（复用 Jobs 缺省 1000/8000/86400000），三参数限 [1, 2^31−1]；超时消息 ms 措辞 | Node 毫秒约定；定时器范围收紧 |
 | fineTunes/deployments 入参校验 | 不本地校验 | model/file ids/capacity/页参数/logs 参数/wait 参数本地校验、by-id trim 非空+encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
 | fineTunes/deployments 列表与 usage 漂移 | pydantic 宽松修复（非 dict entry 零模型、usage 裸数字 int()） | 非 dict entry 丢弃+total 缺省过滤后计数（J1 先例）、usage Math.trunc、未知键透传跳过原型冲突键（finished/__proto__ 等） | Node 收紧：畸形 wire 不静默吞掉、防原型污染 |
+| models/files/jobs-result entry 透传 | 未知键原样 setattr/update | 透传跳过 __proto__ 与已在对象/原型上的键（H3 守卫同形），正常未知键仍透传 | Node 收紧：原样透传在 JS 侧会触发 __proto__ 原型替换与 toString 等方法 shadow |
 | audio by-id 方法覆盖 | get/update/delete 接受 model/parameters 等 envelope 覆盖 | by-id 方法不暴露 model/parameters 覆盖（固定资源默认模型） | Node 收紧：管理面 by-id 语义固定 |
 | audio 请求头覆盖 | headers/extra_headers 可覆盖 X-DashScope-SSE | RequestOptions 无 headers，SSE 头固定 enable 不可覆盖 | Node RequestOptions 统一表面 |
 | audio 兼容/日志 | raw=True/raise_on_error=False/_log_audio_error 系列 | 无 raw/兼容开关/日志；错误一律抛统一 kind | Node 统一错误 kind 契约，无全局开关 |
@@ -136,8 +137,7 @@
 
 - 其余资源（images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，fineTunes/deployments/批量 embeddings 已由 H3 落地，audio HTTP 平面（httpTts/customization/phrases）已由 H2 落地，apps/tingwu 离线 call 已由 H4 落地）
 - WebSocket：传输基础已由 W1 落地（duplex WsSession/WS 端点/WsPort 端口）；audio.tts WS 会话与 tingwu.realtime 已由 W2a 落地；audio.asr（批量转写+实时识别）已由 W2b 落地；audio.realtime（Omni/Qwen-Audio/Livetranslate 五协议）已由 W2c 落地（raw 端口族+共享握手）；audio.live（Qwen-Live）已由 W2d 落地；共享连接 WsConnection/WsTask 多任务复用明确延后（指引：独立会话稳定且确认服务支持多任务后才做）；websocketBaseURL 客户端选项延后（当前显式 url 覆盖）
-- 错误码离线诊断（devkit.diagnosis）
-- 四重透传守卫上提 core 共享（apps/tingwu/audio 各处内联形态微异，批量收敛留待后续切片；tryJson 已由 jobEvents 导出共享）
+- 四重透传守卫上提 core 共享（apps/tingwu/audio/models/files/jobs-result 各处内联形态微异，批量收敛留待后续切片；tryJson 已由 jobEvents 导出共享）
 
 ## out-of-scope（首切明确不做）
 
@@ -145,4 +145,5 @@
 - 1.x 兼容表面（BaseApi/Configuration/GenerationResult 一律不引入）
 - /v2 子路径导出（包根入口即 v2）
 - Assistants/Threads（指引 §3.2 排除，不迁入 v2）
+- 错误码离线诊断（devkit.diagnosis；指引排除档 devkit 不迁入 v2）
 - strictValidation 模式与 settings 全局 facade（指引 §4 不新增全局校验模式）

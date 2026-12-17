@@ -78,6 +78,22 @@ describe('resources/models', () => {
     assert.deepEqual(community.models.map((m) => m.model), ['qwen-turbo']);
   });
 
+  it('entry passthrough never pollutes the prototype or shadows methods', async () => {
+    const malicious = JSON.parse(
+      '{"data":{"models":[{"model":"m","__proto__":{"polluted":true},"toString":"evil","constructor":"evil","extra":1}]}}',
+    ) as unknown;
+    await setup((_req, res) => json(res, malicious));
+    const page = await models.list();
+    const entry = page.models[0]!;
+    assert.equal(entry.model, 'm');
+    assert.equal(entry['extra'], 1);
+    assert.equal(Object.getPrototypeOf(entry), Object.prototype);
+    assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
+    assert.equal(Object.hasOwn(entry, 'toString'), false);
+    assert.equal(Object.hasOwn(entry, 'constructor'), false);
+    assert.equal(typeof entry.toString, 'function');
+  });
+
   it('parses the native output envelope and derives hasNextPage', async () => {
     await setup((_req, res) =>
       json(res, {

@@ -94,7 +94,11 @@ function parseModelEntry(raw: unknown): Model {
       key !== 'opensource' &&
       // Envelope facts are reported once per response; an entry's own
       // copy must not survive alongside the envelope-derived requestId.
-      key !== 'request_id'
+      key !== 'request_id' &&
+      // "__proto__" would replace the prototype; keys already on the
+      // object/prototype must not be shadowed (H3 passthrough guard parity).
+      key !== '__proto__' &&
+      !(key in model)
     ) {
       model[key] = value;
     }

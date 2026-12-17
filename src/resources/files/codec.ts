@@ -92,7 +92,11 @@ function parseFileEntry(raw: unknown): File {
       key !== 'uploaded_at' &&
       key !== 'upload_time' &&
       // Envelope facts are reported once per response, not per item.
-      key !== 'request_id'
+      key !== 'request_id' &&
+      // "__proto__" would replace the prototype; keys already on the
+      // object/prototype must not be shadowed (H3 passthrough guard parity).
+      key !== '__proto__' &&
+      !(key in file)
     ) {
       file[key] = value;
     }

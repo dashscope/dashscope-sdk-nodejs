@@ -189,7 +189,12 @@ function parseJobResult(raw: Record<string, unknown>): JobResult {
   const transcriptionUrl = optString(raw, 'transcription_url');
   if (transcriptionUrl !== undefined) result.transcriptionUrl = transcriptionUrl;
   for (const [key, value] of Object.entries(raw)) {
-    if (key !== 'url' && key !== 'transcription_url') {
+    // "__proto__" would replace the prototype; keys already on the
+    // object/prototype must not be shadowed (H3 passthrough guard parity).
+    if (
+      key !== 'url' && key !== 'transcription_url' &&
+      key !== '__proto__' && !(key in result)
+    ) {
       result[key] = value;
     }
   }

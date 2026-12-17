@@ -498,6 +498,21 @@ describe('runtime/jobs codec views', () => {
     );
   });
 
+  it('result passthrough never pollutes the prototype or shadows methods', () => {
+    const raw = JSON.parse(
+      '{"url":"https://cdn/a.png","__proto__":{"polluted":true},"toString":"evil","hasOwnProperty":"evil","extra":1}',
+    ) as Record<string, unknown>;
+    const job = parseJob(jobBody('SUCCEEDED', 'task-1', { results: [raw] }));
+    const result = job.results[0]!;
+    assert.equal(result.url, 'https://cdn/a.png');
+    assert.equal(result['extra'], 1);
+    assert.equal(Object.getPrototypeOf(result), Object.prototype);
+    assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
+    assert.equal(Object.hasOwn(result, 'toString'), false);
+    assert.equal(Object.hasOwn(result, 'hasOwnProperty'), false);
+    assert.equal(typeof result.toString, 'function');
+  });
+
   it('parses a standalone list page with the wire total alias', () => {
     const page = parseJobList({ request_id: 'r', tasks: [], page_no: 1, page_size: 10, total: 0 });
     assert.equal(page.totalCount, 0);

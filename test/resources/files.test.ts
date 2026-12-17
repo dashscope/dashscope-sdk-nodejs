@@ -230,6 +230,22 @@ describe('resources/files', () => {
     assert.equal(page.requestId, 'r');
   });
 
+  it('entry passthrough never pollutes the prototype or shadows methods', async () => {
+    const malicious = JSON.parse(
+      '{"data":{"files":[{"file_id":"f-1","__proto__":{"polluted":true},"toString":"evil","hasOwnProperty":"evil","custom":1}]}}',
+    ) as unknown;
+    await setup((_req, res) => json(res, malicious));
+    const page = await files.list();
+    const entry = page.files[0]!;
+    assert.equal(entry.fileId, 'f-1');
+    assert.equal(entry['custom'], 1);
+    assert.equal(Object.getPrototypeOf(entry), Object.prototype);
+    assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
+    assert.equal(Object.hasOwn(entry, 'toString'), false);
+    assert.equal(Object.hasOwn(entry, 'hasOwnProperty'), false);
+    assert.equal(typeof entry.toString, 'function');
+  });
+
   it('degrades drifted and scalar pages without poisoning the total', async () => {
     await setup((_req, res) => json(res, { request_id: 'req-fs', data: { files: 'nope' } }));
     const drifted = await files.list();
