@@ -44,6 +44,7 @@
 | C4/C5 JSON POST 保留重试预算（retryable=true，500/503 可重放；chat/流不可） | request_api 重试语义 | RequestSpec.retryable=true | embeddings/rerank/decision.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
+| G3 真实主路径（六资源全部实测；decision 需 workspace 级 MaaS 网关，模型 decision-model，共享网关无 /systemone 路由） | 指引 G3 | 公开 beta 干净消费者验证脚本（仓库外 .beta-verify/consumer） | 2026-12-17 实测通过：decision requestId=bc37e6f0-0464-9136-b655-460c5e514b87（workspace llm-hclpnqcsbf6w0bkx，cn-beijing），同 workspace chat 对照 requestId=af7c956a-fb9a-98d1-81e7-cc1104ed2f27；chat 家族/embeddings/rerank/tokenization 双 Node（22.0.0/24.16.0）冒烟与行为契约 17 项通过 |
 
 分层例外登记：
 - `resources/chat/stream.ts` 直接消费 `transport/sse/decoder.ts`。decoder 是纯分帧函数（仅依赖 core，不触碰 axios/agent），不破坏「资源不导入传输实现」的意图；SSE 分帧纳入注入端口的改造留待后续切片。

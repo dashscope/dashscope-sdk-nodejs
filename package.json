@@ -1,6 +1,6 @@
 {
   "name": "dashscope-sdk-official",
-  "version": "2.0.0-beta.0",
+  "version": "2.0.0",
   "description": "DashScope (Alibaba Cloud Bailian) official Node.js SDK v2 — resource-oriented client aligned with the DashScope Python SDK v2 wire contract.",
   "license": "Apache-2.0",
   "main": "./lib/index.js",

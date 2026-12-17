@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0 - 2026-12-17
+
+首个 v2 稳定版（GA），对齐 Python SDK v2.1.6（commit `7ddabcbd38229e4a6f683f00addfa8187c4bf18b`）。交付核心推理六资源：`chat.completions`（native/openai 双协议、非流/流/`getFinalMessage` 聚合）、`multimodal.chat`、`embeddings`、`multimodal.embeddings`、`rerank`、`tokenization.count`、`decision.create`。
+
+### 验证
+
+- 202 项契约/单元测试全通过；真实 tarball 在 Node 22.0.0 与 24.16.0 干净消费者验真（CJS/ESM 双入口、TS NodeNext 双声明、无 1.x 运行时、import 无网络/凭据副作用）。
+- 六资源真实主路径冒烟全部通过（2026-12-17）：chat 家族含聚合/提前关闭/取消，openai 协议含 usage，多模态图+文，embeddings 批量，rerank 排序，tokenization 计数；decision 经 workspace 级 MaaS 网关验真（模型 `decision-model`）。行为契约（错误信封/取消/超时/流单消费者/close 生命周期）17 项实测通过。
+
+### 迁移与兼容边界
+
+- `@2` 是 breaking change：包根入口即 v2，无 `/v2` 子路径、无 1.x 兼容导出（`BaseApi`/`Configuration`/`GenerationResult` 一律不引入）。1.x 能力面保留在 `dashscope-sdk-official@1`，其 Node `>=18` 承诺不变；已锁定 1.x 的应用需显式换版升级。
+- 运行时基线 Node.js `>=22`；超时单位为毫秒 `timeoutMs`（默认 300000），不读 TOML/key 文件与秒单位环境变量。
+- `decision.create` 需配置 `workspace`（`/systemone` 路由仅在 workspace 级 MaaS 网关提供），模型 ID 为 `decision-model`。
+- anthropic 协议、audio/files/models/fine-tunes 等其余资源、WebSocket 与批量 job 不在本版范围（见 `test/contracts/` 契约登记）。
+
 ## 2.0.0-beta.0 - 2026-12-16
 
 v2 首个公开 beta 候选，对齐 Python SDK v2.1.6（commit `7ddabcbd38229e4a6f683f00addfa8187c4bf18b`）的首切纵切与 GA 扩展切片。

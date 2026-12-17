@@ -91,8 +91,9 @@ jobs:
       - name: Extract CHANGELOG section for this version
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          # 精确匹配版本小节头："## 2.0.0" 不得误吞 "## 2.0.0-beta.0" 等前缀重叠小节。
           awk -v header="## $VERSION" '
-            index($0, header) == 1 { found = 1; next }
+            index($0, header) == 1 && (length($0) == length(header) || substr($0, length(header) + 1, 1) == " ") { found = 1; next }
             /^## / { found = 0 }
             found { print }
           ' CHANGELOG.md > release-body.md
