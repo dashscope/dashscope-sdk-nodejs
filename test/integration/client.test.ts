@@ -39,6 +39,8 @@ describe('integration/client', () => {
       assert.equal(typeof client.rerank.create, 'function');
       assert.equal(typeof client.tokenization.count, 'function');
       assert.equal(typeof client.decision.create, 'function');
+      assert.equal(typeof client.models.list, 'function');
+      assert.equal(typeof client.models.get, 'function');
     } finally {
       client.close();
     }

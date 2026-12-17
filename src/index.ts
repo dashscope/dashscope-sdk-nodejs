@@ -63,6 +63,11 @@ export type {
   TokenCount,
 } from './resources/tokenization/index.js';
 export type {
+  Model,
+  ModelList,
+} from './resources/models/codec.js';
+export type { ModelsListInput } from './resources/models/index.js';
+export type {
   ChoiceQuestion,
   NoulQuestion,
   ScoreQuestion,

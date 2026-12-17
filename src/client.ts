@@ -16,6 +16,7 @@ import { Embeddings } from './resources/embeddings/index.js';
 import { Rerank } from './resources/rerank/index.js';
 import { Tokenization } from './resources/tokenization/index.js';
 import { Decision } from './resources/decision/index.js';
+import { Models } from './resources/models/index.js';
 
 export class Client {
   readonly chat: Chat;
@@ -24,6 +25,7 @@ export class Client {
   readonly rerank: Rerank;
   readonly tokenization: Tokenization;
   readonly decision: Decision;
+  readonly models: Models;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
@@ -41,6 +43,7 @@ export class Client {
     this.rerank = new Rerank(this.#http);
     this.tokenization = new Tokenization(this.#http);
     this.decision = new Decision(this.#http);
+    this.models = new Models(this.#http);
   }
 
   /**

@@ -43,6 +43,7 @@
 | rerank（query/documents、top_n/return_documents/instruct、relevance_score→relevanceScore、缺 index/score→protocol） | resources/rerank.py | src/resources/rerank/index.ts | test/resources/rerank.test.ts |
 | tokenization.count（/tokenizer、prompt 或 messages+prompt 追加 user turn、usage 缺省零、token_ids/tokens 透传） | resources/tokenization.py | src/resources/tokenization/index.ts | test/resources/tokenization.test.ts |
 | decision.create（compatible 路由固定 /systemone 不受 protocol 影响、choice/noul/score 本地校验+未知 type 透传、HTTP-200 顶层/嵌套 error→service、answers 键镜像 question id） | resources/decision.py | src/resources/decision/index.ts | test/resources/decision.test.ts |
+| models.list/get（native GET /models 共享端点、list query page_no/page_size 缺省 1/10、get query model+page_no=1+page_size=1、output or data or {} truthy 选包、bare-list 整页、total 缺省 len(models)、drifted models/标量页降级空页不污染 total、provider 客户端过滤大小写不敏感匹配 provider/source 且 totalCount 保持过滤前、open_source/opensource 别名、未知键透传、get 空结果→service Model.NotExist 保持 200 不虚构 404、envelope 覆盖 entry 自带键、GET retryable=true） | resources/models.py _parse_list/_parse_get_models/_match_provider | src/resources/models/codec.ts + index.ts | test/resources/models.test.ts |
 | C4/C5 JSON POST 保留重试预算（retryable=true，500/503 可重放；chat/流不可） | request_api 重试语义 | RequestSpec.retryable=true | embeddings/rerank/decision.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
@@ -68,10 +69,14 @@
 | 自定义网关 key | env key 可用 | 必须显式 apiKey（env 配置 baseURL 同样要求） | 指引 §4「不继承环境 key」 |
 | anthropic 流内 error 事件 | 跳过 `{type:'error'}` 帧继续读流 | kind:service 终止流（code=error.type??error.code） | Node 统一「业务拒绝不得静默当成功」收紧 |
 | anthropic usage 漂移形状 | 非 record 降级忽略 | kind:protocol 报错 | Node 收紧：畸形 wire 不静默吞掉 |
+| models 入参校验 | page_no/page_size/provider 不本地校验 | pageNo/pageSize 正整数、provider 非空字符串，否则 invalid_request | Node 收紧：非法入参不出网 |
+| models open_source 漂移 | strict=False 时修复忽略 | 非 boolean → kind:protocol | Node 收紧：畸形 wire 不静默吞掉 |
+| models get 漂移 models | truthy 非 list 原样返回后硬失败（裸 TypeError） | kind:protocol，不误报 Model.NotExist | Node 统一错误 kind 体系；缺失/空数组仍读空→NotExist |
 
 ## deferred（GA / 后续切片）
 
-- 其余资源（audio、files、finetune、models、jobs 批量等）
+- 其余资源（audio、files、finetune、jobs 批量等；models 已由 C7 落地）
+- 分页遍历共性（BasePage iter_pages/next_page/bind_pagination，随 J1 runtime 切片；models 页字段与 hasNextPage 已交付，files 随 C8 对齐）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
 - 错误码离线诊断（devkit.diagnosis）
 
