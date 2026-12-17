@@ -102,8 +102,12 @@ export interface WsRawSessionPort {
   sendText(text: string): Promise<void>;
   /** Next parsed event; null on EOF or after close. */
   recv(): Promise<WsEvent | null>;
-  /** Release the socket; idempotent. Pending reads settle to null. */
-  close(): void;
+  /**
+   * Release the socket; idempotent. Pending reads settle to null.
+   * `abort` skips the Close handshake and tears the socket down at once
+   * (anchor WsSessionBase._close(abort=True), used by Live cancel()).
+   */
+  close(abort?: boolean): void;
 }
 
 export interface WsRawOpenOptions extends WsOpenOptions {

@@ -20,6 +20,10 @@ type QueueItem =
 export class FakeRawWsSession implements WsRawSessionPort {
   readonly url: string;
   closed = false;
+  /** close() invocations (anchor ws.close_calls assertions). */
+  closeCalls = 0;
+  /** True when the last close() requested an immediate abort. */
+  aborted = false;
   /** Parsed payloads of every sent text frame, in order. */
   sent: Record<string, unknown>[] = [];
   /** Scripted uplink failure; closes the session like the transport. */
@@ -82,9 +86,11 @@ export class FakeRawWsSession implements WsRawSessionPort {
     }
   }
 
-  close(): void {
+  close(abort = false): void {
     if (this.closed) return;
     this.closed = true;
+    this.closeCalls += 1;
+    this.aborted = abort;
     this.#queue.length = 0;
     for (const waiter of this.#waiters.splice(0)) waiter.resolve();
   }

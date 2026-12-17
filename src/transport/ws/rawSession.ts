@@ -216,7 +216,7 @@ export class RawWsSession implements WsRawSessionPort {
     this.#enqueue({ kind: 'frame', frame: parsed });
   }
 
-  close(): void {
+  close(abort = false): void {
     if (this.#closed) return;
     this.#closed = true;
     if (this.#signal !== undefined && this.#onAbort !== undefined) {
@@ -231,6 +231,11 @@ export class RawWsSession implements WsRawSessionPort {
     }
     const ws = this.#ws;
     if (ws.readyState === WebSocket.CLOSED) return;
+    if (abort) {
+      // Anchor _close(abort=True): immediate shutdown, no Close handshake.
+      ws.terminate();
+      return;
+    }
     // Graceful Close handshake (Normal closure 1000) with a bounded grace
     // period; a peer that never acknowledges must not retain the socket.
     ws.close(1000);
