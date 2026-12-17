@@ -85,3 +85,33 @@ export interface WsSessionPort {
 export interface WsPort {
   open(options?: WsOpenOptions): Promise<WsSessionPort>;
 }
+
+/**
+ * Raw realtime session (anchor resources/audio/_ws_session.py
+ * WsSessionBase): no task id and no header envelope — one socket IS one
+ * session, exchanging plain JSON events. Protocol state (finish acks,
+ * response tracking, business errors) belongs to the resource layer;
+ * this port only moves text frames and reports EOF as null.
+ */
+export interface WsRawSessionPort {
+  /** Final endpoint, including the model query parameter. */
+  readonly url: string;
+  /** True once close() ran (or the session aborted). */
+  readonly closed: boolean;
+  /** Send one JSON text frame; failure closes the session. */
+  sendText(text: string): Promise<void>;
+  /** Next parsed event; null on EOF or after close. */
+  recv(): Promise<WsEvent | null>;
+  /** Release the socket; idempotent. Pending reads settle to null. */
+  close(): void;
+}
+
+export interface WsRawOpenOptions extends WsOpenOptions {
+  /** Rides as the `model` query parameter unless the URL pins one. */
+  model: string;
+}
+
+/** Raw-session seam, implemented by transport/ws alongside WsPort. */
+export interface WsRawPort {
+  openRaw(options: WsRawOpenOptions): Promise<WsRawSessionPort>;
+}

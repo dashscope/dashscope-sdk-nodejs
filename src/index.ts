@@ -121,6 +121,14 @@ export type {
   RecognizeFileInput,
 } from './resources/audio/asr/index.js';
 export type { TranscriptionJobCreateInput } from './resources/audio/asr/jobs.js';
+export { Realtime } from './resources/audio/realtime/index.js';
+export { RealtimeSession, realtimeProtocol } from './resources/audio/realtime/session.js';
+export type {
+  RealtimeProtocol,
+  RealtimeConnectInput,
+  UpdateSessionOptions,
+  CreateResponseOptions,
+} from './resources/audio/realtime/session.js';
 export type {
   Vocabulary,
   VocabularyList,

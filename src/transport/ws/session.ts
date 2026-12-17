@@ -10,13 +10,12 @@
  * retaining audio forever.
  */
 import WebSocket from 'ws';
-import type { IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { DashScopeError, toDashScopeError } from '../../core/errors.js';
 import { isRecord, isString, optErrorCode } from '../../core/json.js';
-import { invalidRequest, positiveInt } from '../../core/validate.js';
+import { invalidRequest } from '../../core/validate.js';
 import { pythonTruthy } from '../../core/pageEnvelope.js';
-import { USER_AGENT, sdkHeaders } from '../http/ident.js';
+import { openWebSocket, takeEarlyFrames, type WsSocketOptions } from './socket.js';
 import type {
   WsEvent,
   WsFrame,
@@ -28,8 +27,6 @@ import type {
 const QUEUE_CAPACITY = 1024;
 /** Anchor _CLOSE_TIMEOUT: grace for the Close handshake before abort. */
 const CLOSE_TIMEOUT_MS = 1000;
-/** Handshake error body cap, same budget as the HTTP transport. */
-const ERROR_BODY_LIMIT = 64 * 1024;
 
 export const EVENT_STARTED = 'task-started';
 export const EVENT_FINISHED = 'task-finished';
@@ -45,115 +42,10 @@ interface Waiter {
   timer: NodeJS.Timeout;
 }
 
-export interface WsSessionOptions {
-  url: string;
-  apiKey?: string;
-  workspace?: string;
-  headers?: Readonly<Record<string, string>>;
-  module?: string;
-  timeoutMs: number;
-  signal?: AbortSignal;
-}
-
-/**
- * Handshake headers (anchor _assemble_headers): auth wins over caller
- * headers case-insensitively; user-agent and SDK ident are defaults the
- * caller may override. fromEntries/spread define own keys, so a caller
- * header named `__proto__` rides as data, never hits the setter.
- */
-function assembleHeaders(
-  apiKey: string | undefined,
-  workspace: string | undefined,
-  headers: Readonly<Record<string, string>> | undefined,
-  module: string | undefined,
-): Record<string, string> {
-  const auth: Record<string, string> = {};
-  if (apiKey) auth['Authorization'] = `Bearer ${apiKey}`;
-  if (workspace) auth['X-DashScope-WorkSpace'] = workspace;
-  const authKeys = new Set(Object.keys(auth).map((key) => key.toLowerCase()));
-  const provided = Object.fromEntries(
-    Object.entries(headers ?? {}).filter(
-      ([key]) => !authKeys.has(key.toLowerCase()),
-    ),
-  );
-  const all = { ...provided, ...auth };
-  const present = new Set(Object.keys(all).map((key) => key.toLowerCase()));
-  const defaults: Record<string, string> = {
-    'user-agent': USER_AGENT,
-    ...sdkHeaders(module, undefined),
-  };
-  for (const [key, value] of Object.entries(defaults)) {
-    if (!present.has(key.toLowerCase())) all[key] = value;
-  }
-  return all;
-}
+export type WsSessionOptions = WsSocketOptions;
 
 function stateError(message: string, requestId: string): DashScopeError {
   return new DashScopeError(message, { kind: 'closed', requestId });
-}
-
-/** Handshake rejection: read the error body (capped) for request_id. */
-function handshakeHttpError(
-  res: IncomingMessage,
-  deadlineMs: number,
-): Promise<DashScopeError> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let settled = false;
-    // The body read stays under the handshake deadline: a peer that
-    // stalls after sending 4xx headers must not hang open() forever.
-    const timer = setTimeout(() => finish(), deadlineMs);
-    const finish = (): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      res.destroy();
-      const headers: Record<string, string> = {};
-      for (const [key, value] of Object.entries(res.headers)) {
-        if (typeof value === 'string') headers[key.toLowerCase()] = value;
-        else if (Array.isArray(value)) {
-          headers[key.toLowerCase()] = value.join(', ');
-        }
-      }
-      let body: unknown;
-      let bodyRequestId: string | undefined;
-      try {
-        body = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
-        if (isRecord(body)) {
-          const rid = body['request_id'];
-          if (isString(rid) && rid.trim() !== '') bodyRequestId = rid;
-        }
-      } catch {
-        // Diagnostic parsing must not replace the handshake error.
-      }
-      resolve(
-        new DashScopeError(
-          `websocket handshake failed with status ${res.statusCode ?? 0}`,
-          {
-            kind: 'http',
-            status: res.statusCode,
-            requestId: bodyRequestId ?? headers['x-request-id'],
-            headers,
-            body,
-          },
-        ),
-      );
-    };
-    res.on('data', (chunk: Buffer) => {
-      if (size < ERROR_BODY_LIMIT) {
-        chunks.push(chunk);
-        size += chunk.length;
-      } else {
-        // Cap reached: the parsed prefix is enough for request_id; stop
-        // a peer that keeps streaming instead of reading forever.
-        finish();
-      }
-    });
-    res.once('end', finish);
-    res.once('error', finish);
-    res.once('aborted', finish);
-  });
 }
 
 export class WsSession implements WsSessionPort {
@@ -223,104 +115,16 @@ export class WsSession implements WsSessionPort {
       };
       signal.addEventListener('abort', this.#onAbort, { once: true });
     }
+    // Replay frames buffered between 'open' and this listener setup.
+    for (const [data, isBinary] of takeEarlyFrames(ws)) {
+      this.#onMessage(data, isBinary);
+    }
   }
 
   /** Open the socket and complete the handshake before delivering. */
   static async open(options: WsSessionOptions): Promise<WsSession> {
-    const timeoutMs = positiveInt(options.timeoutMs, 'timeoutMs');
-    if (options.signal?.aborted) {
-      throw new DashScopeError('websocket session aborted', {
-        kind: 'aborted',
-      });
-    }
-    const headers = assembleHeaders(
-      options.apiKey,
-      options.workspace,
-      options.headers,
-      options.module,
-    );
-    const ws = new WebSocket(options.url, { headers });
-    await new Promise<void>((resolve, reject) => {
-      let settled = false;
-      let bodyRes: IncomingMessage | undefined;
-      let bodyDone = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        ws.terminate();
-        reject(
-          new DashScopeError('websocket handshake timed out', {
-            kind: 'timeout',
-          }),
-        );
-      }, timeoutMs);
-      const onAbort = (): void => {
-        if (bodyRes !== undefined) {
-          // Body-read phase: the handshake promise is still pending and
-          // must stay abortable even though `settled` is already true.
-          if (bodyDone) return;
-          bodyRes.destroy();
-          ws.terminate();
-          reject(
-            new DashScopeError('websocket session aborted', {
-              kind: 'aborted',
-            }),
-          );
-          return;
-        }
-        if (settled) return;
-        settled = true;
-        cleanup();
-        ws.terminate();
-        reject(
-          new DashScopeError('websocket session aborted', {
-            kind: 'aborted',
-          }),
-        );
-      };
-      // Every settle path removes the handshake abort listener: a
-      // long-lived caller signal must not accumulate dead listeners.
-      const cleanup = (): void => {
-        clearTimeout(timer);
-        options.signal?.removeEventListener('abort', onAbort);
-      };
-      const onOpen = (): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        ws.off('error', onError);
-        ws.off('unexpected-response', onUnexpected);
-        resolve();
-      };
-      const onError = (err: Error): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        ws.terminate();
-        reject(toDashScopeError(err, { kind: 'connection' }));
-      };
-      const onUnexpected = (_req: unknown, res: IncomingMessage): void => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        bodyRes = res;
-        // Read the error body before releasing the socket: terminate()
-        // would abort the response stream and lose the body request id.
-        // The read keeps its own deadline and stays abortable.
-        void handshakeHttpError(res, timeoutMs).then((err) => {
-          bodyDone = true;
-          options.signal?.removeEventListener('abort', onAbort);
-          ws.terminate();
-          reject(err);
-        });
-      };
-      ws.once('open', onOpen);
-      ws.once('error', onError);
-      ws.once('unexpected-response', onUnexpected);
-      options.signal?.addEventListener('abort', onAbort, { once: true });
-    });
-    return new WsSession(ws, timeoutMs, options.signal);
+    const ws = await openWebSocket(options);
+    return new WsSession(ws, options.timeoutMs, options.signal);
   }
 
   get taskId(): string {

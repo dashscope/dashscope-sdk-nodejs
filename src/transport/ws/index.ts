@@ -12,30 +12,40 @@ import {
   resolveWsBaseURL,
   validateRegion,
 } from '../../config/endpoints.js';
+import { DashScopeError } from '../../core/errors.js';
 import { validateTimeoutMs } from '../../core/request.js';
-import type { WsOpenOptions, WsPort, WsSessionPort } from '../../core/ws.js';
+import type {
+  WsOpenOptions,
+  WsPort,
+  WsRawOpenOptions,
+  WsRawPort,
+  WsRawSessionPort,
+  WsSessionPort,
+} from '../../core/ws.js';
 import { WsSession } from './session.js';
+import { RawWsSession } from './rawSession.js';
+import type { WsSocketOptions } from './socket.js';
 
-export class WsTransport implements WsPort {
+export class WsTransport implements WsPort, WsRawPort {
   #config: ResolvedConfig;
 
   constructor(config: ResolvedConfig) {
     this.#config = config;
   }
 
-  async open(options: WsOpenOptions = {}): Promise<WsSessionPort> {
+  /** Shared credential/deadline/gateway resolution for both session kinds. */
+  #resolve(options: WsOpenOptions, path: string): WsSocketOptions {
     const workspace = options.workspace ?? this.#config.workspace;
     const region =
       options.region !== undefined
         ? validateRegion(options.region)
         : this.#config.region;
-    const url =
-      options.url ?? resolveWsBaseURL(workspace, region, WS_PATHS.inference);
+    const url = options.url ?? resolveWsBaseURL(workspace, region, path);
     const timeoutMs =
       options.timeoutMs !== undefined
         ? validateTimeoutMs(options.timeoutMs, 'timeoutMs')
         : this.#config.timeoutMs;
-    return WsSession.open({
+    return {
       url,
       apiKey: options.apiKey ?? this.#config.apiKey,
       workspace,
@@ -43,7 +53,29 @@ export class WsTransport implements WsPort {
       module: options.module,
       timeoutMs,
       signal: options.signal,
-    });
+    };
+  }
+
+  async open(options: WsOpenOptions = {}): Promise<WsSessionPort> {
+    return WsSession.open(this.#resolve(options, WS_PATHS.inference));
+  }
+
+  async openRaw(options: WsRawOpenOptions): Promise<WsRawSessionPort> {
+    const resolved = this.#resolve(options, WS_PATHS.realtime);
+    // Anchor WsSessionBase: the model rides as a query parameter; a URL
+    // that already pins one (even blank) wins and selects the wire protocol.
+    let url: URL;
+    try {
+      url = new URL(resolved.url);
+    } catch {
+      throw new DashScopeError(`invalid websocket URL "${resolved.url}"`, {
+        kind: 'configuration',
+      });
+    }
+    if (!url.searchParams.has('model')) {
+      url.searchParams.append('model', options.model);
+    }
+    return RawWsSession.open({ ...resolved, url: url.toString() });
   }
 
   close(): void {

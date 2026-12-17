@@ -62,7 +62,7 @@ export class Client {
     this.files = new Files(this.#http);
     this.fineTunes = new FineTunes(this.#http);
     this.deployments = new Deployments(this.#http);
-    this.audio = new Audio(this.#http, this.#ws);
+    this.audio = new Audio(this.#http, this.#ws, this.#ws);
     this.apps = new Apps(this.#http);
     this.tingwu = new TingWu(this.#http, this.#ws);
   }
