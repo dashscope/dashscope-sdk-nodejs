@@ -58,6 +58,8 @@
 | audio phrases（create/update POST /fine-tunes compile_asr_phrase+空文件集+hyper_parameters.phrase_list、update 加 finetuned_output、get/list/delete /fine-tunes/outputs、phraseId 别名 phrase_id\|finetuned_output\|job_id 且后两者透传、PhraseList 绑定翻页 total_count\|total 缺省 0（非 len）、items 别名 phrases\|jobs\|outputs\|finetuned_outputs、phrases 非空 dict/phrase_id trim 非空本地拒绝、delete→JobStatus audio rid） | resources/audio/phrases.py | src/resources/audio/phrases/ | test/resources/audioPhrases.test.ts |
 | SSE decoder 可选扩展（captureStatus 整数 status 行解析非法→protocol、flushAtEof 无尾空行末帧/未终止末行保留 httpx iter_lines parity；chat 默认行为不变） | resources/audio/http_tts.py _iter_audio_sse | src/transport/sse/decoder.ts SseDecodeOptions | test/transport/sse.test.ts |
 | JobStatus 空串 request_id 跳过（锚点 response_body truthy 链注入后 parse，顶层 '' 不得压过已解析 fallback；惠及 fineTunes/deployments/audio 全部 update/delete） | types/common.py response_body | src/core/jobStatus.ts | audioCustomization.test.ts |
+| apps.completions.create（POST /apps/{appId}/completion encodeURIComponent、module=app、流式 X-DashScope-SSE:enable；appId truthy+prompt/messages 至少一个 truthy（''/[] 拒绝）、docTagCodes 非 undefined 校验 string 列表（[]也发）；messages structuredClone 后 prompt truthy 追加 user turn；session_id/doc_reference_type/memory_id truthy 才发、biz_params/image_list/file_list truthy 才发；命名参数非 undefined 即发（false/0 也发）、parameters 逃生舱最后合并**赢**命名参数（spread 防 __proto__ setter）、body 恒含 input+parameters（{}也发）；非流 HTTP-200 业务码→service、flatten envelope-wins/null-drop、空 body rid 回退头；流 line-based 复用 jobEvents 解码、仅 event:error 抛（普通帧带 code 不抛）、非 JSON 帧降级空 AppCompletion、错误帧 message=payload.message||原始 data/rid 仅帧 body 不回头/headers={}、错误帧后停读；AppStream headers+textStream（text truthy）+幂等 close；Thought/DocReference（images/page_number 缺省 []）/WorkflowMessage（node_is_completed 是 string）/AppUsage.models 逐 DTO 解析+四重透传守卫） | resources/apps.py AppCompletions/AppStream/_build_*/_sse_frames | src/resources/apps/ | test/resources/apps.test.ts |
+| tingwu.call 离线（POST /services/aigc/multimodal-generation/generation、module=multimodal、retryable=true 终态快照 POST；body={model,input 浅拷贝}、parameters truthy 才发（{}跳过）；**无本地校验保持锚点 parity**；output 非 dict 降级 {}、usage 非 None 才留、业务码→service、空 body rid 回退头、未知键透传+__proto__ 守卫；realtime WS 会话归 W1/W2） | resources/tingwu.py TingWu.call/_parse_result | src/resources/tingwu/index.ts | test/resources/tingwu.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
 | G3 真实主路径（六资源全部实测；decision 需 workspace 级 MaaS 网关，模型 decision-model，共享网关无 /systemone 路由） | 指引 G3 | 公开 beta 干净消费者验证脚本（仓库外 .beta-verify/consumer） | 2026-12-17 实测通过：decision requestId=bc37e6f0-0464-9136-b655-460c5e514b87（workspace llm-hclpnqcsbf6w0bkx，cn-beijing），同 workspace chat 对照 requestId=af7c956a-fb9a-98d1-81e7-cc1104ed2f27；chat 家族/embeddings/rerank/tokenization 双 Node（22.0.0/24.16.0）冒烟与行为契约 17 项通过 |
@@ -67,7 +69,7 @@
 - `resources/tokenization/index.ts` 引用 `protocols/native/codec.ts` 的 `translateMessage`：tokenizer 的 messages 翻译与 native chat 完全同形，复用避免双份漂移。
 - `resources/multimodal/chat.ts` 委托 `resources/chat/completions.ts` 共享引擎；`resources/multimodal/embeddings.ts` 复用 `resources/embeddings/codec.ts` 响应解析——与锚点 multimodal 资源委托 chat/embeddings 的结构一致。
 - `protocols/openai/codec.ts` 引用 `protocols/native/codec.ts` 的 `translateToolCall`：tool_calls wire 形状两协议相同，协议层内部共享不跨层。
-- `core/pageEnvelope.ts` 为 models/files/jobs/fineTunes/deployments 共享页信封 helper（truthy 选包/页字段/TypeError 包装/flattenEnvelope 扁平化），`core/validate.ts` 共享入参校验（invalidRequest/positiveInt），`core/businessError.ts` 共享 HTTP-200 业务拒绝检查（completionParsing 重导出保持存量导入），`core/jobStatus.ts` 共享 JobStatus 解析（fineTunes.cancel/delete 与 deployments.delete 同形）：只依赖 core，供 resources/ 与 runtime/ 共用（runtime 只依赖 core）。`runtime/page.ts` 分页遍历与 `runtime/jobs/` 作业 helper 为共享基础设施，不当公开资源；runtime/jobs 导出 systemClock/waitMs/WaitOptions 供 fineTunes.wait 复用（路径/终态集不同不复用 Jobs 类）。`resources/jobEvents.ts` 为 fineTunes/deployments 共享 job-event SSE helper（锚点 _sse.py 同为 resources 层共享），不 import transport。`resources/audio/shared.ts` 为 httpTts/customization/phrases 共享 audio-local requestId 优先级（body→output→header truthy 链，transport header-first 错误重新提升）与业务错误检查 helper。images/videos 等领域资源后续挂载。
+- `core/pageEnvelope.ts` 为 models/files/jobs/fineTunes/deployments 共享页信封 helper（truthy 选包/页字段/TypeError 包装/flattenEnvelope 扁平化），`core/validate.ts` 共享入参校验（invalidRequest/positiveInt），`core/businessError.ts` 共享 HTTP-200 业务拒绝检查（completionParsing 重导出保持存量导入），`core/jobStatus.ts` 共享 JobStatus 解析（fineTunes.cancel/delete 与 deployments.delete 同形）：只依赖 core，供 resources/ 与 runtime/ 共用（runtime 只依赖 core）。`runtime/page.ts` 分页遍历与 `runtime/jobs/` 作业 helper 为共享基础设施，不当公开资源；runtime/jobs 导出 systemClock/waitMs/WaitOptions 供 fineTunes.wait 复用（路径/终态集不同不复用 Jobs 类）。`resources/jobEvents.ts` 为 fineTunes/deployments/apps 共享 line-based SSE helper（锚点 _sse.py 同为 resources 层共享；tryJson/decodeJobLines 导出供 apps 流复用），不 import transport。`resources/audio/shared.ts` 为 httpTts/customization/phrases 共享 audio-local requestId 优先级（body→output→header truthy 链，transport header-first 错误重新提升）与业务错误检查 helper。images/videos 等领域资源后续挂载。
 
 ## intentional-difference
 
@@ -103,12 +105,17 @@
 | audio 兼容/日志 | raw=True/raise_on_error=False/_log_audio_error 系列 | 无 raw/兼容开关/日志；错误一律抛统一 kind | Node 统一错误 kind 契约，无全局开关 |
 | audio 入参校验 | 部分参数不本地校验 | text/model/voice/页参数/audio-url 互斥/phrases 非空 dict/phrase_id trim 非空本地拒绝，by-id encodeURIComponent | Node 收紧：非法入参不出网、防路径注入 |
 | audio 流返回形态 | 同步/异步 stream 返回可迭代对象 | stream() 返回 Promise<HttpSynthesisStream>（薄 wrapper：headers+close+asyncIterator） | Node 单一异步客户端 |
+| apps/tingwu 兼容/raw | raw=True/raise_on_error=False（非抛模式错误帧转为终态 is_error 事件） | 无 raw/兼容开关：HTTP-200 业务码与 event:error 帧一律抛统一 kind | Node 统一错误 kind 契约，无全局开关 |
+| apps 流返回形态与头覆盖 | 同步/异步 AppStream；extra_headers 可覆盖 SSE 头 | create(stream:true) 返回 Promise<AppStream>；RequestOptions 无 headers，SSE 头固定 enable | Node 单一异步客户端、统一 RequestOptions 表面 |
+| apps 流 status: 行 | _sse_frames 忽略 status 行 | 复用 job 解码器：整数 status 解析（非法→protocol）；apps wire 不发该字段，错误帧恒按 service/200 | 复用共享 line-based 解码器，不另开分帧分支 |
+| apps usage/thoughts 漂移 | pydantic salvage 降级忽略 | usage 非 record→protocol；thoughts/doc_references/models 非 record 条目丢弃 | Node 收紧：畸形 wire 不静默吞掉 |
 
 ## deferred（GA / 后续切片）
 
-- 其余资源（images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，fineTunes/deployments/批量 embeddings 已由 H3 落地，audio HTTP 平面（httpTts/customization/phrases）已由 H2 落地）
-- WebSocket 传输（wss 网关、realtime/inference 路径；audio 的 asr/tts.websocket/realtime/live 会话面随 W1/W2）
+- 其余资源（images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，fineTunes/deployments/批量 embeddings 已由 H3 落地，audio HTTP 平面（httpTts/customization/phrases）已由 H2 落地，apps/tingwu 离线 call 已由 H4 落地）
+- WebSocket 传输（wss 网关、realtime/inference 路径；audio 的 asr/tts.websocket/realtime/live 会话面与 tingwu.realtime 随 W1/W2）
 - 错误码离线诊断（devkit.diagnosis）
+- 四重透传守卫上提 core 共享（apps/tingwu/audio 各处内联形态微异，批量收敛留待后续切片；tryJson 已由 jobEvents 导出共享）
 
 ## out-of-scope（首切明确不做）
 

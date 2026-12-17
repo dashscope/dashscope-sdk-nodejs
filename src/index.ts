@@ -135,3 +135,14 @@ export type {
 export type { EmbeddingJobCreateInput } from './resources/embeddings/jobs.js';
 export type { Job, JobList, JobResult } from './runtime/jobs/codec.js';
 export type { JobsListInput, WaitOptions } from './runtime/jobs/index.js';
+export { AppStream } from './resources/apps/stream.js';
+export type {
+  AppCompletion,
+  AppCompletionCreateInput,
+  Thought,
+  DocReference,
+  WorkflowMessage,
+  AppModelUsage,
+  AppUsage,
+} from './resources/apps/codec.js';
+export type { TingWuCallInput, TingWuResult } from './resources/tingwu/index.js';

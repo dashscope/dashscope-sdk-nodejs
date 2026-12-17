@@ -39,7 +39,7 @@ function lineTooLong(): DashScopeError {
 }
 
 /** JSON when parseable, the raw text otherwise (anchor _try_json). */
-function tryJson(data: string): unknown {
+export function tryJson(data: string): unknown {
   try {
     return JSON.parse(data) as unknown;
   } catch {

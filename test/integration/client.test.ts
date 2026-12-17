@@ -57,6 +57,8 @@ describe('integration/client', () => {
       assert.equal(typeof client.audio.voices.create, 'function');
       assert.equal(typeof client.audio.voiceDesign.create, 'function');
       assert.equal(typeof client.audio.phrases.create, 'function');
+      assert.equal(typeof client.apps.completions.create, 'function');
+      assert.equal(typeof client.tingwu.call, 'function');
     } finally {
       client.close();
     }

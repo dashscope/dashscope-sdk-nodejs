@@ -21,6 +21,8 @@ import { Files } from './resources/files/index.js';
 import { FineTunes } from './resources/fineTunes/index.js';
 import { Deployments } from './resources/deployments/index.js';
 import { Audio } from './resources/audio/index.js';
+import { Apps } from './resources/apps/index.js';
+import { TingWu } from './resources/tingwu/index.js';
 
 export class Client {
   readonly chat: Chat;
@@ -34,6 +36,8 @@ export class Client {
   readonly fineTunes: FineTunes;
   readonly deployments: Deployments;
   readonly audio: Audio;
+  readonly apps: Apps;
+  readonly tingwu: TingWu;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
@@ -56,6 +60,8 @@ export class Client {
     this.fineTunes = new FineTunes(this.#http);
     this.deployments = new Deployments(this.#http);
     this.audio = new Audio(this.#http);
+    this.apps = new Apps(this.#http);
+    this.tingwu = new TingWu(this.#http);
   }
 
   /**
