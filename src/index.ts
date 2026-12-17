@@ -114,6 +114,13 @@ export type {
 export type { HttpTtsSynthesizeInput } from './resources/audio/httpTts/index.js';
 export { SynthesisSession } from './resources/audio/tts/session.js';
 export type { TtsConnectInput } from './resources/audio/tts/session.js';
+export { Recognition, RecognitionResult } from './resources/audio/asr/session.js';
+export type { RecognizeInput } from './resources/audio/asr/session.js';
+export type {
+  TranscribeInput,
+  RecognizeFileInput,
+} from './resources/audio/asr/index.js';
+export type { TranscriptionJobCreateInput } from './resources/audio/asr/jobs.js';
 export type {
   Vocabulary,
   VocabularyList,
