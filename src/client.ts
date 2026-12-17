@@ -20,6 +20,7 @@ import { Models } from './resources/models/index.js';
 import { Files } from './resources/files/index.js';
 import { FineTunes } from './resources/fineTunes/index.js';
 import { Deployments } from './resources/deployments/index.js';
+import { Audio } from './resources/audio/index.js';
 
 export class Client {
   readonly chat: Chat;
@@ -32,6 +33,7 @@ export class Client {
   readonly files: Files;
   readonly fineTunes: FineTunes;
   readonly deployments: Deployments;
+  readonly audio: Audio;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
@@ -53,6 +55,7 @@ export class Client {
     this.files = new Files(this.#http);
     this.fineTunes = new FineTunes(this.#http);
     this.deployments = new Deployments(this.#http);
+    this.audio = new Audio(this.#http);
   }
 
   /**

@@ -19,12 +19,29 @@ export interface SseEvent {
   data: string;
   /** Last `id:` field seen within the event. */
   id?: string;
+  /** `status:` field, only with `captureStatus` (audio wire). */
+  status?: number;
+}
+
+export interface SseDecodeOptions {
+  /**
+   * Parse `status:` lines as an integer HTTP status (audio synthesis
+   * wire). A malformed value is a protocol error, never a silent drop.
+   */
+  captureStatus?: boolean;
+  /**
+   * Dispatch the pending event at EOF even without the final blank
+   * line, and keep the final unterminated line (audio services omit
+   * the trailing blank line). Chat keeps the SSE-spec discard.
+   */
+  flushAtEof?: boolean;
 }
 
 interface PendingEvent {
   event?: string;
   dataLines: string[];
   id?: string;
+  status?: number;
   bytes: number;
 }
 
@@ -39,27 +56,35 @@ function emptyEvent(): PendingEvent {
  */
 export async function* decodeSse(
   stream: ByteStream,
+  options: SseDecodeOptions = {},
 ): AsyncGenerator<SseEvent> {
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let pending = emptyEvent();
 
+  const dispatch = (): SseEvent | undefined => {
+    // An event with no data lines is not dispatched.
+    if (pending.dataLines.length === 0) {
+      pending = emptyEvent();
+      return undefined;
+    }
+    const event: SseEvent = { data: pending.dataLines.join('\n') };
+    if (pending.event !== undefined) {
+      event.event = pending.event;
+    }
+    if (pending.id !== undefined) {
+      event.id = pending.id;
+    }
+    if (pending.status !== undefined) {
+      event.status = pending.status;
+    }
+    pending = emptyEvent();
+    return event;
+  };
+
   const consumeLine = (line: string): SseEvent | undefined => {
     if (line === '') {
-      // Dispatch: an event with no data lines is not dispatched.
-      if (pending.dataLines.length === 0) {
-        pending = emptyEvent();
-        return undefined;
-      }
-      const event: SseEvent = { data: pending.dataLines.join('\n') };
-      if (pending.event !== undefined) {
-        event.event = pending.event;
-      }
-      if (pending.id !== undefined) {
-        event.id = pending.id;
-      }
-      pending = emptyEvent();
-      return event;
+      return dispatch();
     }
     if (line.startsWith(':')) {
       return undefined; // Comment.
@@ -86,6 +111,18 @@ export async function* decodeSse(
         break;
       case 'id':
         pending.id = value;
+        break;
+      case 'status':
+        if (options.captureStatus === true) {
+          const raw = value.trim();
+          // int() on the wire: digits only, no empty/float/hex acceptance.
+          if (!/^[+-]?\d+$/.test(raw)) {
+            throw new DashScopeError(`invalid SSE status line: ${line}`, {
+              kind: 'protocol',
+            });
+          }
+          pending.status = Number.parseInt(raw, 10);
+        }
         break;
       default:
         break; // `retry:` and unknown fields are ignored.
@@ -126,8 +163,35 @@ export async function* decodeSse(
       }
     }
     buffer += decoder.decode();
-    // A trailing complete line without the final blank line is an
-    // incomplete event and is discarded (SSE spec).
+    if (options.flushAtEof === true) {
+      // A lone CR terminates its line too at EOF; the final
+      // unterminated line is kept (httpx iter_lines parity), then the
+      // pending event dispatches without its blank line.
+      if (buffer.endsWith('\r')) {
+        buffer = buffer.slice(0, -1) + '\n';
+      }
+      let newline: number;
+      while ((newline = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        const event = consumeLine(line);
+        if (event !== undefined) {
+          yield event;
+        }
+      }
+      if (buffer !== '') {
+        const event = consumeLine(buffer);
+        if (event !== undefined) {
+          yield event;
+        }
+      }
+      const tail = dispatch();
+      if (tail !== undefined) {
+        yield tail;
+      }
+    }
+    // Otherwise a trailing complete line without the final blank line
+    // is an incomplete event and is discarded (SSE spec).
   } finally {
     stream.destroy();
   }

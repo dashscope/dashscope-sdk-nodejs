@@ -33,7 +33,10 @@ export function parseJobStatus(payload: unknown, requestId?: string): JobStatus 
       // "__proto__" would replace the prototype instead of passing through.
       if (key !== 'status' && key !== 'request_id' && key !== '__proto__') result[key] = value;
     }
-    const rid = optString(flat, 'request_id') ?? requestId;
+    // The anchor injects a truthy-chain request id before parsing: an
+    // empty wire string never beats the caller's resolved fallback.
+    const wireId = optString(flat, 'request_id');
+    const rid = (wireId !== undefined && wireId !== '' ? wireId : undefined) ?? requestId;
     if (rid !== undefined) result.requestId = rid;
     return result;
   });

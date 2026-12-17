@@ -51,6 +51,12 @@ describe('integration/client', () => {
       assert.equal(typeof client.deployments.scale, 'function');
       assert.equal(typeof client.embeddings.jobs.create, 'function');
       assert.equal(typeof client.embeddings.jobs.wait, 'function');
+      assert.equal(typeof client.audio.tts.http.synthesize, 'function');
+      assert.equal(typeof client.audio.tts.http.stream, 'function');
+      assert.equal(typeof client.audio.vocabularies.create, 'function');
+      assert.equal(typeof client.audio.voices.create, 'function');
+      assert.equal(typeof client.audio.voiceDesign.create, 'function');
+      assert.equal(typeof client.audio.phrases.create, 'function');
     } finally {
       client.close();
     }

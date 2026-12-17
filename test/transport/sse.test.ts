@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { decodeSse, MAX_EVENT_BYTES } from '../../src/transport/sse/decoder.js';
+import { decodeSse, MAX_EVENT_BYTES, type SseDecodeOptions } from '../../src/transport/sse/decoder.js';
 import type { ByteStream } from '../../src/core/request.js';
 import { isDashScopeError } from '../../src/core/errors.js';
 
@@ -26,6 +26,14 @@ function byteStream(chunks: Array<string | Uint8Array>): ByteStream & {
 async function events(chunks: Array<string | Uint8Array>) {
   const out = [];
   for await (const event of decodeSse(byteStream(chunks))) {
+    out.push(event);
+  }
+  return out;
+}
+
+async function eventsWith(chunks: Array<string | Uint8Array>, options: SseDecodeOptions) {
+  const out = [];
+  for await (const event of decodeSse(byteStream(chunks), options)) {
     out.push(event);
   }
   return out;
@@ -145,5 +153,52 @@ describe('transport/sse decoder', () => {
       break;
     }
     assert.equal(stream.destroyed, true);
+  });
+
+  it('captures integer status lines only with captureStatus', async () => {
+    const framed = 'status: 400\nevent: error\ndata: {"code":"Bad"}\n\n';
+    const captured = await eventsWith([framed], { captureStatus: true });
+    assert.deepEqual(captured, [
+      { data: '{"code":"Bad"}', event: 'error', status: 400 },
+    ]);
+    const plain = await events([framed]);
+    assert.deepEqual(plain, [{ data: '{"code":"Bad"}', event: 'error' }]);
+  });
+
+  it('rejects a malformed status line as protocol when captured', async () => {
+    for (const raw of ['status: abc', 'status: 4.5', 'status: 0x20', 'status:']) {
+      await assert.rejects(
+        () => eventsWith([`${raw}\ndata: x\n\n`], { captureStatus: true }),
+        (err: unknown) => {
+          assert.ok(isDashScopeError(err));
+          assert.equal(err.kind, 'protocol');
+          assert.match(err.message, /invalid SSE status line/);
+          return true;
+        },
+      );
+    }
+  });
+
+  it('flushes the pending event at EOF without the trailing blank line', async () => {
+    const result = await eventsWith(
+      ['data: first\n\ndata: last\n'],
+      { flushAtEof: true },
+    );
+    assert.deepEqual(result, [{ data: 'first' }, { data: 'last' }]);
+  });
+
+  it('keeps the final unterminated line at EOF (httpx iter_lines parity)', async () => {
+    const result = await eventsWith(['data: tail'], { flushAtEof: true });
+    assert.deepEqual(result, [{ data: 'tail' }]);
+    const cr = await eventsWith(['data: cr\r'], { flushAtEof: true });
+    assert.deepEqual(cr, [{ data: 'cr' }]);
+  });
+
+  it('flushAtEof keeps multi-line data and status of the tail event', async () => {
+    const result = await eventsWith(
+      ['status: 200\ndata: {"a":\n', 'data: 1}'],
+      { captureStatus: true, flushAtEof: true },
+    );
+    assert.deepEqual(result, [{ data: '{"a":\n1}', status: 200 }]);
   });
 });

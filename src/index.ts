@@ -106,6 +106,32 @@ export type {
   DeploymentsListInput,
 } from './resources/deployments/index.js';
 export type { JobStatus } from './core/jobStatus.js';
+export { HttpSynthesisStream } from './resources/audio/httpTts/stream.js';
+export type {
+  HttpSynthesis,
+  HttpSynthesisChunk,
+} from './resources/audio/httpTts/codec.js';
+export type { HttpTtsSynthesizeInput } from './resources/audio/httpTts/index.js';
+export type {
+  Vocabulary,
+  VocabularyList,
+  Voice,
+  VoiceList,
+  DesignedVoice,
+  DesignedVoiceList,
+} from './resources/audio/customization/codec.js';
+export type {
+  CustomizationCallInput,
+  CustomizationListInput,
+  VocabularyCreateInput,
+  VoiceCreateInput,
+  VoiceDesignCreateInput,
+} from './resources/audio/customization/index.js';
+export type { Phrase, PhraseList } from './resources/audio/phrases/codec.js';
+export type {
+  PhraseCreateInput,
+  PhrasesListInput,
+} from './resources/audio/phrases/index.js';
 export type { EmbeddingJobCreateInput } from './resources/embeddings/jobs.js';
 export type { Job, JobList, JobResult } from './runtime/jobs/codec.js';
 export type { JobsListInput, WaitOptions } from './runtime/jobs/index.js';
