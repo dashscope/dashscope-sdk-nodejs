@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type http from 'node:http';
 import { TingWu } from '../../src/resources/tingwu/index.js';
+import type { WsPort } from '../../src/core/ws.js';
 import { HttpClient } from '../../src/transport/http/httpClient.js';
 import { isDashScopeError } from '../../src/core/errors.js';
 import {
@@ -49,7 +50,9 @@ describe('resources/tingwu', () => {
   }
 
   function tingwu() {
-    return new TingWu(client);
+    // The offline plane never opens a websocket session.
+    const ws: WsPort = { open: () => Promise.reject(new Error('unused')) };
+    return new TingWu(client, ws);
   }
 
   it('call posts model/input/parameters and parses the result', async () => {

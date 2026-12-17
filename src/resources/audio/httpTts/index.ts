@@ -2,7 +2,7 @@
  * HttpTts resource: `client.audio.tts.http.synthesize/stream` (anchor
  * resources/audio/http_tts.py HttpTts). Real HTTP POST for both TTS
  * families; streaming rides SSE via the X-DashScope-SSE admission
- * header. The WebSocket synthesis surface stays with the W1/W2 slice.
+ * header. The duplex websocket synthesis surface lives in ../tts.
  *
  * Node has one async client, so the anchor's sync/async twins collapse
  * into one class; per-request identity overrides stay at Client level.

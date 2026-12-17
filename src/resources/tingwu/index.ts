@@ -1,8 +1,8 @@
 /**
- * Offline TingWu summarization: `client.tingwu.call` — one POST to the
- * multimodal-generation endpoint returning the parsed result (anchor
- * resources/tingwu.py TingWu.call / _parse_result). The realtime duplex
- * websocket session belongs to the WebSocket slice, not this resource.
+ * TingWu: offline summarization (`call`, one POST returning the parsed
+ * result — anchor resources/tingwu.py TingWu.call / _parse_result) and
+ * realtime speech understanding (`realtime`, a duplex websocket
+ * session — see ./realtime.ts).
  *
  * The anchor performs no local validation on model/input; Node keeps
  * that parity. `output` stays the service's result dict verbatim; a
@@ -15,7 +15,11 @@ import { pythonTruthy, wrapProtocolErrors } from '../../core/pageEnvelope.js';
 import { parseUsage } from '../../protocols/completionParsing.js';
 import type { Usage } from '../../protocols/chatContract.js';
 import type { RequestPort, RequestSpec } from '../../core/request.js';
+import type { WsPort } from '../../core/ws.js';
 import type { RequestOptions } from '../../config/options.js';
+import { TingWuRealtime, type TingWuRealtimeInput } from './realtime.js';
+
+export { TingWuRealtime, type TingWuRealtimeInput };
 
 const TINGWU_PATH = '/services/aigc/multimodal-generation/generation';
 
@@ -65,9 +69,16 @@ export function parseTingWuResult(payload: unknown, requestId?: string): TingWuR
 
 export class TingWu {
   #port: RequestPort;
+  #ws: WsPort;
 
-  constructor(port: RequestPort) {
+  constructor(port: RequestPort, ws: WsPort) {
     this.#port = port;
+    this.#ws = ws;
+  }
+
+  /** Open a started realtime session; the caller owns close(). */
+  realtime(input: TingWuRealtimeInput): Promise<TingWuRealtime> {
+    return TingWuRealtime.start(this.#ws, input);
   }
 
   /** Run one offline TingWu request (1.x `TingWu.call`). */

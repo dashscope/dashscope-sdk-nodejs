@@ -335,6 +335,10 @@ export class WsSession implements WsSessionPort {
     return this.#finished;
   }
 
+  get closed(): boolean {
+    return this.#closed;
+  }
+
   #frame(action: string, payload: Record<string, unknown>): string {
     return JSON.stringify({
       header: { action, task_id: this.#taskId, streaming: 'duplex' },

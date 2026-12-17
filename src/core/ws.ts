@@ -59,6 +59,8 @@ export interface WsSessionPort {
   readonly requestId: string;
   /** True once task-finished/task-failed arrived. */
   readonly finished: boolean;
+  /** True once close() ran (or the session aborted). */
+  readonly closed: boolean;
   /** Send run-task and wait for task-started; failure closes the session. */
   runTask(spec: WsRunTaskSpec): Promise<WsEvent>;
   /** Send one binary audio frame; only while input is active. */

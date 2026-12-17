@@ -6,6 +6,7 @@
 import type { ClientOptions } from './config/options.js';
 import { resolveConfig } from './config/resolve.js';
 import { HttpClient } from './transport/http/httpClient.js';
+import { WsTransport } from './transport/ws/index.js';
 import type { ChatProtocol } from './protocols/protocol.js';
 import { nativeProtocol } from './protocols/native/codec.js';
 import { openaiProtocol } from './protocols/openai/codec.js';
@@ -39,10 +40,12 @@ export class Client {
   readonly apps: Apps;
   readonly tingwu: TingWu;
   #http: HttpClient;
+  #ws: WsTransport;
 
   constructor(options: ClientOptions = {}) {
     const config = resolveConfig(options);
     this.#http = new HttpClient(config);
+    this.#ws = new WsTransport(config);
     const protocol: ChatProtocol =
       config.protocol === 'openai'
         ? openaiProtocol
@@ -59,9 +62,9 @@ export class Client {
     this.files = new Files(this.#http);
     this.fineTunes = new FineTunes(this.#http);
     this.deployments = new Deployments(this.#http);
-    this.audio = new Audio(this.#http);
+    this.audio = new Audio(this.#http, this.#ws);
     this.apps = new Apps(this.#http);
-    this.tingwu = new TingWu(this.#http);
+    this.tingwu = new TingWu(this.#http, this.#ws);
   }
 
   /**
@@ -70,5 +73,6 @@ export class Client {
    */
   close(): void {
     this.#http.close();
+    this.#ws.close();
   }
 }

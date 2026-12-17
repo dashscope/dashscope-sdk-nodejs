@@ -112,6 +112,8 @@ export type {
   HttpSynthesisChunk,
 } from './resources/audio/httpTts/codec.js';
 export type { HttpTtsSynthesizeInput } from './resources/audio/httpTts/index.js';
+export { SynthesisSession } from './resources/audio/tts/session.js';
+export type { TtsConnectInput } from './resources/audio/tts/session.js';
 export type {
   Vocabulary,
   VocabularyList,
@@ -146,3 +148,5 @@ export type {
   AppUsage,
 } from './resources/apps/codec.js';
 export type { TingWuCallInput, TingWuResult } from './resources/tingwu/index.js';
+export { TingWuRealtime } from './resources/tingwu/realtime.js';
+export type { TingWuRealtimeInput } from './resources/tingwu/realtime.js';
