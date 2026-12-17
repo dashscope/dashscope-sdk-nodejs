@@ -243,6 +243,10 @@ describe('protocols/openai response parsing', () => {
     });
     assert.equal(completion.usage!.totalTokens, 5);
     assert.deepEqual(completion.usage!['prompt_tokens_details'], { cached_tokens: 1 });
+    // A partial bag still derives a total: missing counters default to 0.
+    const partial = parseCompletion({ choices: [], usage: { completion_tokens: 9 } });
+    assert.equal(partial.usage!.inputTokens, 0);
+    assert.equal(partial.usage!.totalTokens, 9);
   });
 
   it('parses chunk fixtures including the usage-only trailing frame', () => {

@@ -120,6 +120,8 @@ export interface ServiceRoots {
   native: string;
   /** Compatible-mode (OpenAI) service root. */
   compatible: string;
+  /** Anthropic service root. */
+  anthropic: string;
   /** True when the legacy shared gateway fallback was used. */
   usedLegacyGateway: boolean;
 }
@@ -127,19 +129,25 @@ export interface ServiceRoots {
 /**
  * Resolve default service roots from workspace/region. `baseURL`, when
  * set, is the native service root verbatim (validated by the caller);
- * the compatible root must then be provided explicitly via
+ * the protocol root must then be provided explicitly via
  * `protocolBaseURL` — paths are never guessed onto a custom gateway.
+ * For native/openai configurations `protocolBaseURL` names the
+ * compatible root (decision routes through it on native too); for an
+ * anthropic configuration it names the anthropic root and the
+ * compatible root stays unconfigured.
  */
 export function resolveServiceRoots(
   workspace: string | undefined,
   region: Region,
   baseURL?: string,
   protocolBaseURL?: string,
+  protocol: 'native' | 'openai' | 'anthropic' = 'native',
 ): ServiceRoots {
   if (baseURL !== undefined) {
     return {
       native: baseURL,
-      compatible: protocolBaseURL ?? '',
+      compatible: protocol !== 'anthropic' ? protocolBaseURL ?? '' : '',
+      anthropic: protocol === 'anthropic' ? protocolBaseURL ?? '' : '',
       usedLegacyGateway: false,
     };
   }
@@ -155,6 +163,7 @@ export function resolveServiceRoots(
   return {
     native: host + PROTOCOL_PATHS['native'],
     compatible: host + PROTOCOL_PATHS['openai'],
+    anthropic: host + PROTOCOL_PATHS['anthropic'],
     usedLegacyGateway,
   };
 }

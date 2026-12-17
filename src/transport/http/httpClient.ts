@@ -237,10 +237,13 @@ export class HttpClient implements RequestPort {
   }
 
   #url(spec: RequestSpec): string {
+    const roots = this.#config.roots;
     const root =
       spec.route === 'native'
-        ? this.#config.roots.native
-        : this.#config.roots.compatible;
+        ? roots.native
+        : spec.route === 'anthropic'
+          ? roots.anthropic
+          : roots.compatible;
     if (root === '') {
       throw new DashScopeError(
         'no service root configured for this route (custom gateway requires an explicit protocol base URL)',

@@ -18,7 +18,7 @@ export function validateTimeoutMs(value: number, source: string): number {
 }
 
 /** Route category decides which configured service root a path joins. */
-export type RouteKind = 'native' | 'compatible';
+export type RouteKind = 'native' | 'compatible' | 'anthropic';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 

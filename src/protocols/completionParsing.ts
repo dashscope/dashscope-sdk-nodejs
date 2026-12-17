@@ -1,5 +1,5 @@
 /**
- * Response-side parsing shared by every chat protocol adapter — the
+ * Parsing and wire helpers shared by every chat protocol adapter — the
  * Node counterpart of the anchor's types/completions.py helpers. Wire
  * keys stay snake_case; public DTOs are camelCase. Key-field violations
  * raise `protocol`; HTTP-200 business rejections raise `service`.
@@ -9,6 +9,7 @@ import { isRecord, isString, optString, optNumber, optErrorCode } from '../core/
 import type {
   ChatCompletionChunk,
   ChatCompletionMessage,
+  ContentPart,
   SearchInfo,
   ToolCall,
   Usage,
@@ -112,6 +113,13 @@ export function parseMessage(raw: unknown): ChatCompletionMessage {
   if (reasoning !== undefined) message.reasoningContent = reasoning;
   const signature = optString(raw, 'reasoning_signature');
   if (signature !== undefined) message.reasoningSignature = signature;
+  const blocks = raw['reasoning_blocks'];
+  if (blocks !== undefined && blocks !== null) {
+    if (!Array.isArray(blocks) || !blocks.every(isRecord)) {
+      throw protocolError('reasoning_blocks must be an array of objects');
+    }
+    message.reasoningBlocks = blocks;
+  }
   const toolCalls = parseToolCalls(raw['tool_calls']);
   if (toolCalls !== undefined) message.toolCalls = toolCalls;
   return message;
@@ -136,6 +144,51 @@ export function parseUsage(raw: unknown): Usage | undefined {
     }
   }
   return usage;
+}
+
+/**
+ * Compatible-protocol usage bag: rename the wire counters into the
+ * canonical ones and derive the total when the wire omits it. Missing
+ * counters default to 0 (anchor `.get(key, 0)`), so a partial bag still
+ * gets a total; drifted counters raise TypeError via optNumber for the
+ * caller to wrap as `protocol`. Every other field the gateway reports
+ * (cache counters, details bags, service_tier) passes through under its
+ * wire key so billing detail is never dropped.
+ */
+export function canonicalUsageFrom(
+  raw: unknown,
+  inputKey: string,
+  outputKey: string,
+): Usage | undefined {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+  if (!isRecord(raw)) {
+    throw protocolError('usage must be an object');
+  }
+  const inputTokens = optNumber(raw, inputKey) ?? 0;
+  const outputTokens = optNumber(raw, outputKey) ?? 0;
+  const usage: Usage = {
+    inputTokens,
+    outputTokens,
+    totalTokens: optNumber(raw, 'total_tokens') ?? inputTokens + outputTokens,
+  };
+  for (const [key, value] of Object.entries(raw)) {
+    if (key !== inputKey && key !== outputKey && key !== 'total_tokens') {
+      usage[key] = value;
+    }
+  }
+  return usage;
+}
+
+/** Echo a part's cacheControl marker onto its wire shape. */
+export function copyCacheControl(
+  part: ContentPart,
+  out: Record<string, unknown>,
+): void {
+  if (part.cacheControl !== undefined) {
+    out['cache_control'] = { type: part.cacheControl.type };
+  }
 }
 
 export function parseSearchInfo(raw: unknown): SearchInfo | undefined {

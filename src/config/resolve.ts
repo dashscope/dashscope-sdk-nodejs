@@ -55,10 +55,11 @@ export function resolveConfig(
   if (
     options.protocol !== undefined &&
     options.protocol !== 'native' &&
-    options.protocol !== 'openai'
+    options.protocol !== 'openai' &&
+    options.protocol !== 'anthropic'
   ) {
     throw new DashScopeError(
-      `invalid protocol "${String(options.protocol)}": expected "native" or "openai"`,
+      `invalid protocol "${String(options.protocol)}": expected "native", "openai" or "anthropic"`,
       { kind: 'configuration' },
     );
   }
@@ -81,7 +82,7 @@ export function resolveConfig(
 
   if (options.protocolBaseURL !== undefined && baseURLRaw === undefined) {
     throw new DashScopeError(
-      'protocolBaseURL requires baseURL; it names the compatible-mode root of a custom gateway',
+      'protocolBaseURL requires baseURL; it names the protocol service root of a custom gateway',
       { kind: 'configuration' },
     );
   }
@@ -93,9 +94,9 @@ export function resolveConfig(
       options.protocolBaseURL !== undefined
         ? validateBaseURL(options.protocolBaseURL)
         : undefined;
-    if (protocol === 'openai' && protocolBaseURL === undefined) {
+    if (protocol !== 'native' && protocolBaseURL === undefined) {
       throw new DashScopeError(
-        'protocol "openai" with a custom baseURL requires protocolBaseURL (the compatible-mode service root)',
+        `protocol "${protocol}" with a custom baseURL requires protocolBaseURL (the protocol service root)`,
         { kind: 'configuration' },
       );
     }
@@ -111,7 +112,7 @@ export function resolveConfig(
       region,
       protocol,
       timeoutMs,
-      roots: resolveServiceRoots(undefined, region, baseURL, protocolBaseURL),
+      roots: resolveServiceRoots(undefined, region, baseURL, protocolBaseURL, protocol),
       customGateway: true,
     };
   }

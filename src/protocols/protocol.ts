@@ -27,8 +27,17 @@ export interface ChatBuildOptions {
   allowEmptyMessages?: boolean;
 }
 
+/**
+ * One streaming event translator. `undefined` skips the event
+ * (keepalives and control frames carry no user-facing content).
+ */
+export type ChunkParser = (
+  payload: unknown,
+  requestId?: string,
+) => ChatCompletionChunk | undefined;
+
 export interface ChatProtocol {
-  readonly name: 'native' | 'openai';
+  readonly name: 'native' | 'openai' | 'anthropic';
   /** Which configured service root chat requests join. */
   readonly route: RouteKind;
   /**
@@ -42,7 +51,13 @@ export interface ChatProtocol {
     options?: ChatBuildOptions,
   ): ChatWireRequest;
   parseCompletion(payload: unknown, requestId?: string): ChatCompletion;
-  parseChunk(payload: unknown, requestId?: string): ChatCompletionChunk;
+  /** Stateless chunk translation; stateful protocols use makeChunkParser. */
+  parseChunk?(payload: unknown, requestId?: string): ChatCompletionChunk;
+  /**
+   * Fresh per-stream parser so concurrent streams never share
+   * accumulation state (Anthropic tool-use / thinking / usage).
+   */
+  makeChunkParser?(): ChunkParser;
   /** Protocol evidence that the stream finished (real finish_reason). */
   isTerminalChunk(chunk: ChatCompletionChunk): boolean;
 }

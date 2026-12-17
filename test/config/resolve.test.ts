@@ -193,6 +193,15 @@ describe('config/resolve', () => {
     );
   });
 
+  it('accepts the anthropic protocol on default gateways', () => {
+    const cfg = resolveConfig({ protocol: 'anthropic' }, KEY_ENV);
+    assert.equal(cfg.protocol, 'anthropic');
+    assert.equal(
+      cfg.roots.anthropic,
+      'https://dashscope.aliyuncs.com/apps/anthropic',
+    );
+  });
+
   describe('protocolBaseURL', () => {
     it('requires baseURL to be present', () => {
       expectConfigurationError(
@@ -211,6 +220,21 @@ describe('config/resolve', () => {
           resolveConfig(
             {
               protocol: 'openai',
+              baseURL: 'https://gw.example.com/api/v1',
+              apiKey: 'sk-gw',
+            },
+            {},
+          ),
+        /protocolBaseURL/,
+      );
+    });
+
+    it('is mandatory for anthropic on a custom gateway', () => {
+      expectConfigurationError(
+        () =>
+          resolveConfig(
+            {
+              protocol: 'anthropic',
               baseURL: 'https://gw.example.com/api/v1',
               apiKey: 'sk-gw',
             },
@@ -243,6 +267,39 @@ describe('config/resolve', () => {
         { baseURL: 'https://gw.example.com/api/v1', apiKey: 'sk-gw' },
         {},
       );
+      assert.equal(cfg.roots.compatible, '');
+    });
+
+    it('names the compatible root for native too (decision routes through it)', () => {
+      const cfg = resolveConfig(
+        {
+          baseURL: 'https://gw.example.com/api/v1',
+          protocolBaseURL: 'https://gw.example.com/compatible-mode/v1',
+          apiKey: 'sk-gw',
+        },
+        {},
+      );
+      assert.equal(
+        cfg.roots.compatible,
+        'https://gw.example.com/compatible-mode/v1',
+      );
+      assert.equal(cfg.roots.anthropic, '');
+    });
+
+    it('names only the configured protocol root; the others stay empty', () => {
+      const cfg = resolveConfig(
+        {
+          protocol: 'anthropic',
+          baseURL: 'https://gw.example.com/api/v1',
+          protocolBaseURL: 'https://other.example.com/apps/anthropic/',
+          apiKey: 'sk-gw',
+        },
+        {},
+      );
+      assert.equal(cfg.roots.native, 'https://gw.example.com/api/v1');
+      assert.equal(cfg.roots.anthropic, 'https://other.example.com/apps/anthropic');
+      // The compatible root must not borrow the anthropic gateway:
+      // decision routes through it and would hit the wrong service.
       assert.equal(cfg.roots.compatible, '');
     });
 

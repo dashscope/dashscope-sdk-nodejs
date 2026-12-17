@@ -4,7 +4,7 @@
  */
 
 /** Wire protocol for the chat family. */
-export type Protocol = 'native' | 'openai';
+export type Protocol = 'native' | 'openai' | 'anthropic';
 
 export interface ClientOptions {
   /** DashScope API key. Falls back to `DASHSCOPE_API_KEY` for default gateways. */
@@ -20,10 +20,11 @@ export interface ClientOptions {
    */
   baseURL?: string;
   /**
-   * Compatible-mode (OpenAI) service root on a custom gateway. Requires
-   * `baseURL`; same HTTPS/no-userinfo/no-query rules. Without it the
-   * compatible route stays unconfigured on custom gateways, and
-   * `protocol: 'openai'` fails at construction.
+   * Protocol service root on a custom gateway. For `'native'`/`'openai'`
+   * it names the compatible-mode (OpenAI) root; for `'anthropic'` it
+   * names the Anthropic root and the compatible root stays unconfigured.
+   * Requires `baseURL`; same HTTPS/no-userinfo/no-query rules.
+   * `protocol: 'openai'`/`'anthropic'` fails at construction without it.
    */
   protocolBaseURL?: string;
   /** Wire protocol for chat; defaults to `'native'`. */

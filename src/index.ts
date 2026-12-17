@@ -30,6 +30,7 @@ export type {
   Tool,
   ToolFunction,
   ToolChoice,
+  AnthropicToolChoice,
   ChatCompletionCreateInput,
   MultimodalChatCreateInput,
   Usage,

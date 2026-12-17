@@ -14,6 +14,8 @@ import { DashScopeError } from '../../core/errors.js';
 import { isRecord, isString, optString, optNumber } from '../../core/json.js';
 import {
   assertNoBusinessError,
+  canonicalUsageFrom,
+  copyCacheControl,
   isTerminalChunk,
   parseMessage,
 } from '../completionParsing.js';
@@ -43,15 +45,6 @@ function invalidRequest(message: string): DashScopeError {
 
 function protocolError(message: string): DashScopeError {
   return new DashScopeError(message, { kind: 'protocol' });
-}
-
-function copyCacheControl(
-  part: ContentPart,
-  out: Record<string, unknown>,
-): void {
-  if (part.cacheControl !== undefined) {
-    out['cache_control'] = { type: part.cacheControl.type };
-  }
 }
 
 function translatePart(part: ContentPart): Record<string, unknown> {
@@ -230,38 +223,6 @@ export function buildChatRequest(
 // Response parsing
 // ---------------------------------------------------------------------------
 
-/**
- * Rename the OpenAI counters into the canonical ones; every other field
- * the gateway reports (prompt_tokens_details.cached_tokens, ...) passes
- * through under its wire key so billing detail is never dropped.
- */
-function canonicalUsage(raw: unknown): Usage | undefined {
-  if (raw === undefined || raw === null) {
-    return undefined;
-  }
-  if (!isRecord(raw)) {
-    throw protocolError('usage must be an object');
-  }
-  const inputTokens = optNumber(raw, 'prompt_tokens') ?? 0;
-  const outputTokens = optNumber(raw, 'completion_tokens') ?? 0;
-  const usage: Usage = { inputTokens, outputTokens, totalTokens: 0 };
-  const total = optNumber(raw, 'total_tokens');
-  if (total !== undefined) {
-    usage.totalTokens = total;
-  } else if (
-    Number.isInteger(raw['prompt_tokens']) &&
-    Number.isInteger(raw['completion_tokens'])
-  ) {
-    usage.totalTokens = inputTokens + outputTokens;
-  }
-  for (const [key, value] of Object.entries(raw)) {
-    if (key !== 'prompt_tokens' && key !== 'completion_tokens' && key !== 'total_tokens') {
-      usage[key] = value;
-    }
-  }
-  return usage;
-}
-
 function envelopeFields(
   body: Record<string, unknown>,
   requestId?: string,
@@ -271,7 +232,7 @@ function envelopeFields(
   if (rid !== undefined) fields.requestId = rid;
   const model = optString(body, 'model');
   if (model !== undefined) fields.model = model;
-  const usage = canonicalUsage(body['usage']);
+  const usage = canonicalUsageFrom(body['usage'], 'prompt_tokens', 'completion_tokens');
   if (usage !== undefined) fields.usage = usage;
   return fields;
 }

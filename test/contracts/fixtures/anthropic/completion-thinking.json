@@ -1,0 +1,24 @@
+{
+  "id": "msg_fixture_02",
+  "type": "message",
+  "role": "assistant",
+  "model": "qwen3-max",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "Let me check the weather.",
+      "signature": "sig-abc"
+    },
+    { "type": "redacted_thinking", "data": "redacted-payload" },
+    { "type": "text", "text": "Checking." },
+    {
+      "type": "tool_use",
+      "id": "toolu_01",
+      "name": "get_weather",
+      "input": { "city": "Hangzhou" }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": { "input_tokens": 20, "output_tokens": 15 }
+}

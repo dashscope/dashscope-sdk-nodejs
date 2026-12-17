@@ -24,7 +24,7 @@ import type {
   ChatCompletion,
   ChatCompletionChunk,
 } from '../../protocols/chatContract.js';
-import type { ChatProtocol } from '../../protocols/protocol.js';
+import type { ChatProtocol, ChunkParser } from '../../protocols/protocol.js';
 import { nativeProtocol } from '../../protocols/native/codec.js';
 import { decodeSse, type SseEvent } from '../../transport/sse/decoder.js';
 import { ChatAggregator } from './aggregate.js';
@@ -33,7 +33,10 @@ export interface ChatStreamContext {
   requestId?: string;
   clientRequestId?: string;
   /** Chunk parsing/termination evidence; defaults to the native wire. */
-  protocol?: Pick<ChatProtocol, 'parseChunk' | 'isTerminalChunk'>;
+  protocol?: Pick<
+    ChatProtocol,
+    'parseChunk' | 'makeChunkParser' | 'isTerminalChunk'
+  >;
   /** Yield cumulative snapshots merged client-side from incremental deltas. */
   mergeIncremental?: boolean;
   /** The server itself streams cumulative snapshots (wire flag false). */
@@ -46,7 +49,8 @@ export class ChatStream
   #source: ByteStream;
   #sse: AsyncIterator<SseEvent>;
   #context: ChatStreamContext;
-  #protocol: Pick<ChatProtocol, 'parseChunk' | 'isTerminalChunk'>;
+  #parseChunk: ChunkParser;
+  #isTerminalChunk: (chunk: ChatCompletionChunk) => boolean;
   #merge: boolean;
   #serverCumulative: boolean;
   #aggregator = new ChatAggregator();
@@ -63,7 +67,20 @@ export class ChatStream
   constructor(source: ByteStream, context: ChatStreamContext = {}) {
     this.#source = source;
     this.#context = context;
-    this.#protocol = context.protocol ?? nativeProtocol;
+    const protocol = context.protocol ?? nativeProtocol;
+    this.#isTerminalChunk = protocol.isTerminalChunk;
+    if (protocol.makeChunkParser !== undefined) {
+      // Stateful wire (Anthropic): one fresh parser per live stream.
+      this.#parseChunk = protocol.makeChunkParser();
+    } else if (protocol.parseChunk !== undefined) {
+      const parseChunk = protocol.parseChunk;
+      this.#parseChunk = (payload, requestId) => parseChunk(payload, requestId);
+    } else {
+      throw new DashScopeError('protocol provides no chunk parser', {
+        kind: 'configuration',
+        ...context,
+      });
+    }
     this.#merge = context.mergeIncremental === true;
     this.#serverCumulative = context.serverCumulative === true;
     this.#sse = decodeSse(source)[Symbol.asyncIterator]();
@@ -159,8 +176,12 @@ export class ChatStream
           cause,
         });
       }
-      const chunk = this.#protocol.parseChunk(payload, this.#context.requestId);
-      if (this.#protocol.isTerminalChunk(chunk)) {
+      const chunk = this.#parseChunk(payload, this.#context.requestId);
+      if (chunk === undefined) {
+        // Keepalive / control frame: nothing user-facing, keep pulling.
+        continue;
+      }
+      if (this.#isTerminalChunk(chunk)) {
         this.#terminal = true;
       }
       this.#aggregator.push(chunk);

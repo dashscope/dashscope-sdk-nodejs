@@ -9,6 +9,7 @@ import { HttpClient } from './transport/http/httpClient.js';
 import type { ChatProtocol } from './protocols/protocol.js';
 import { nativeProtocol } from './protocols/native/codec.js';
 import { openaiProtocol } from './protocols/openai/codec.js';
+import { anthropicProtocol } from './protocols/anthropic/codec.js';
 import { Chat } from './resources/chat/index.js';
 import { Multimodal } from './resources/multimodal/index.js';
 import { Embeddings } from './resources/embeddings/index.js';
@@ -29,7 +30,11 @@ export class Client {
     const config = resolveConfig(options);
     this.#http = new HttpClient(config);
     const protocol: ChatProtocol =
-      config.protocol === 'openai' ? openaiProtocol : nativeProtocol;
+      config.protocol === 'openai'
+        ? openaiProtocol
+        : config.protocol === 'anthropic'
+          ? anthropicProtocol
+          : nativeProtocol;
     this.chat = new Chat(this.#http, protocol);
     this.multimodal = new Multimodal(this.#http, protocol);
     this.embeddings = new Embeddings(this.#http);

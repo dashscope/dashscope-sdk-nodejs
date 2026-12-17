@@ -49,6 +49,7 @@ export function testConfig(baseURL: string): ResolvedConfig {
     roots: {
       native: `${baseURL}/api/v1`,
       compatible: `${baseURL}/compatible-mode/v1`,
+      anthropic: `${baseURL}/apps/anthropic`,
       usedLegacyGateway: false,
     },
     customGateway: true,

@@ -147,6 +147,9 @@ export function translateMessage(message: ChatMessage): Record<string, unknown> 
   if (message.reasoningSignature !== undefined) {
     out['reasoning_signature'] = message.reasoningSignature;
   }
+  if (message.reasoningBlocks !== undefined) {
+    out['reasoning_blocks'] = message.reasoningBlocks;
+  }
   if (message.toolCalls !== undefined) {
     out['tool_calls'] = message.toolCalls.map(translateToolCall);
   }

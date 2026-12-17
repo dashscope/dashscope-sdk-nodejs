@@ -31,11 +31,13 @@
 | create 重载（缺省/false→ChatCompletion、字面量 true→ChatStream、动态布尔→联合；流 Promise 在状态校验后交付） | 指引 §4 | src/resources/chat/index.ts | chat.test.ts + integration/client.test.ts 类型契约 |
 | Chat POST 不自动重放 | 指引 §4 | RequestSpec.retryable=false | chat.test.ts |
 | getFinalMessage 流聚合（按 choice.index 拼接 content/reasoning/signature、tool_calls 按 index 补位合并/无数 index 整体替换、usage/searchInfo 取最后、choices 按 index 排序；未迭代独占 drain、并发共享 Promise、活动中拒绝、失败/提前 close 拒绝） | resources/chat/completions.py _aggregate/_merge_tool_calls | src/resources/chat/aggregate.ts + stream.ts | test/resources/chatAggregate.test.ts |
-| incrementalOutput 规则（false+非豁免模型→客户端合并且 wire 强制 incremental_output=true 防双重合并；tts/omni/qwen-deep-research 子串豁免走服务端；escape hatch false→serverCumulative 取最后快照；openai 协议 false 总是客户端合并；cumulative getter） | resources/chat/completions.py + chat/_params.py _SERVER_SIDE_MODELS | src/resources/chat/completions.ts + stream.ts | chatAggregate.test.ts |
+| incrementalOutput 规则（false+非豁免模型→客户端合并且 wire 强制 incremental_output=true 防双重合并；tts/omni/qwen-deep-research 子串豁免走服务端；escape hatch false→serverCumulative 取最后快照；非 native 协议 false 总是客户端合并；cumulative getter） | resources/chat/completions.py + chat/_params.py _SERVER_SIDE_MODELS | src/resources/chat/completions.ts + stream.ts | chatAggregate.test.ts |
 | openai 兼容协议（/chat/completions、camelCase→snake、stream_options.include_usage、image_url/input_audio/video(_url) parts、usage prompt/completion→canonical+total 兜底求和+明细透传、id→requestId、usage-only 尾帧空 choices） | protocols/openai.py | src/protocols/openai/codec.ts | test/protocols/openaiCodec.test.ts + chatOpenai.test.ts + fixtures/openai/*.json |
-| protocolBaseURL（需 baseURL 共存、同 HTTPS 校验、openai+自定义网关必填、compatible 根 verbatim 不猜路径、native 缺省 compatible 根为空） | _config.py + 指引 C2 | src/config/resolve.ts + endpoints.ts | resolve.test.ts + integration/client.test.ts |
+| anthropic 兼容协议（/v1/messages、anthropic-version 头、system 拆分/cache_control block-list、连续 tool 消息合并 user turn、thinking 回放（reasoningBlocks verbatim 优先）、tool_use/tool_result、max_tokens 缺省 4096、stop→stop_sequences、tool_choice 翻译矩阵、12 个 unsupported canonical 参数直传/extraParameters 均拒绝、image url source、stop_reason 映射、usage input/output→canonical+total 派生+明细透传） | protocols/anthropic.py + tests/protocols/test_anthropic_conformance.py | src/protocols/anthropic/codec.ts | test/protocols/anthropicCodec.test.ts + chatAnthropic.test.ts + fixtures/anthropic/*.json |
+| anthropic 流式 per-stream 有状态 parser（message_start 重置、content_block_start/delta 累积 text/thinking/signature/input_json、message_delta stop_reason+usage 跨事件 merge、ping/block_stop/message_stop 跳过、tool_calls/reasoningBlocks 发累积快照、并发流隔离） | protocols/anthropic.py make_chunk_parser + protocols/base.py | codec.ts makeChunkParser + protocol.ts ChunkParser seam + chat/stream.ts | anthropicCodec.test.ts + chatAnthropic.test.ts + fixtures/anthropic/stream-*.json |
+| protocolBaseURL（需 baseURL 共存、同 HTTPS 校验、非 native 协议+自定义网关必填、native/openai 命名 compatible 根、anthropic 命名 anthropic 根且 compatible 保持空、verbatim 不猜路径、native 缺省 compatible/anthropic 根为空） | _config.py + 指引 C2/C6 | src/config/resolve.ts + endpoints.ts | resolve.test.ts + integration/client.test.ts |
 | 非 2xx 嵌套 error 信封提取（code=顶层??error.code??error.type，message 同理） | protocols/openai.py 错误形状 | src/transport/http/httpClient.ts | chatOpenai.test.ts |
-| multimodal.chat（native 强制 multimodal 端点、messages 可省略/空、extraInput 合并 input bag；openai 协议等同 chat.completions、extraInput 拒绝） | resources/multimodal/chat.py | src/resources/multimodal/chat.ts + chat/completions.ts | test/resources/multimodalChat.test.ts |
+| multimodal.chat（native 强制 multimodal 端点、messages 可省略/空、extraInput 合并 input bag；openai/anthropic 协议等同 chat.completions、extraInput 拒绝） | resources/multimodal/chat.py | src/resources/multimodal/chat.ts + chat/completions.ts | test/resources/multimodalChat.test.ts + chatAnthropic.test.ts |
 | embeddings（texts 列表、text_type/dimension/output_type/instruct、text_index 别名、单数 output.embedding 兜底 item 0、空字符串合法单元素批） | resources/embeddings.py _build_body/parse_embedding_response | src/resources/embeddings/codec.ts + index.ts | test/resources/embeddings.test.ts |
 | multimodal.embeddings（contents 模态校验、oss:// → X-DashScope-OssResourceResolve、fps/enable_fusion/res_level/max_video_frames、共享响应解析） | resources/multimodal/embeddings.py | src/resources/multimodal/embeddings.ts | test/resources/multimodalEmbeddings.test.ts |
 | rerank（query/documents、top_n/return_documents/instruct、relevance_score→relevanceScore、缺 index/score→protocol） | resources/rerank.py | src/resources/rerank/index.ts | test/resources/rerank.test.ts |
@@ -64,10 +66,11 @@
 | 超时单位 | 秒（DASHSCOPE_TIMEOUT） | 毫秒 timeoutMs，不读秒单位 env | 指引 §4 |
 | 配置来源 | TOML + key 文件 + settings facade | 仅显式值与环境变量 | 指引 §4「不读 TOML、key 文件」 |
 | 自定义网关 key | env key 可用 | 必须显式 apiKey（env 配置 baseURL 同样要求） | 指引 §4「不继承环境 key」 |
+| anthropic 流内 error 事件 | 跳过 `{type:'error'}` 帧继续读流 | kind:service 终止流（code=error.type??error.code） | Node 统一「业务拒绝不得静默当成功」收紧 |
+| anthropic usage 漂移形状 | 非 record 降级忽略 | kind:protocol 报错 | Node 收紧：畸形 wire 不静默吞掉 |
 
 ## deferred（GA / 后续切片）
 
-- anthropic 兼容协议（openai 已落地；anthropic 待后续切片）
 - 其余资源（audio、files、finetune、models、jobs 批量等）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
 - 错误码离线诊断（devkit.diagnosis）

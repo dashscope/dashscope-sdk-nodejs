@@ -67,6 +67,8 @@ interface ChoiceSlot {
   reasoning: string;
   signature: string;
   contentParts?: Array<Record<string, unknown>>;
+  /** Cumulative snapshot (Anthropic thinking); latest frame wins. */
+  reasoningBlocks?: Array<Record<string, unknown>>;
   toolCalls?: ToolCall[];
   finishReason?: string;
 }
@@ -107,6 +109,9 @@ export class ChatAggregator {
       if (delta.reasoningSignature) slot.signature += delta.reasoningSignature;
       // Generated media arrives as whole payloads; keep the latest.
       if (delta.contentParts !== undefined) slot.contentParts = delta.contentParts;
+      if (delta.reasoningBlocks !== undefined) {
+        slot.reasoningBlocks = delta.reasoningBlocks;
+      }
       if (delta.toolCalls && delta.toolCalls.length > 0) {
         slot.toolCalls = mergeToolCalls(slot.toolCalls, delta.toolCalls);
       }
@@ -124,6 +129,9 @@ export class ChatAggregator {
       if (slot.reasoning !== '') delta.reasoningContent = slot.reasoning;
       if (slot.signature !== '') delta.reasoningSignature = slot.signature;
       if (slot.contentParts !== undefined) delta.contentParts = slot.contentParts;
+      if (slot.reasoningBlocks !== undefined) {
+        delta.reasoningBlocks = slot.reasoningBlocks;
+      }
       if (slot.toolCalls !== undefined) delta.toolCalls = slot.toolCalls;
       const snapshot: StreamChoice = { index: choice.index, delta };
       if (choice.finishReason !== undefined) {
@@ -157,6 +165,9 @@ export class ChatAggregator {
       if (slot.reasoning !== '') message.reasoningContent = slot.reasoning;
       if (slot.signature !== '') message.reasoningSignature = slot.signature;
       if (slot.contentParts !== undefined) message.contentParts = slot.contentParts;
+      if (slot.reasoningBlocks !== undefined) {
+        message.reasoningBlocks = slot.reasoningBlocks;
+      }
       if (slot.toolCalls !== undefined) message.toolCalls = slot.toolCalls;
       const choice: Choice = { index, message };
       if (slot.finishReason !== undefined) choice.finishReason = slot.finishReason;
@@ -182,6 +193,9 @@ export class ChatAggregator {
         message.reasoningSignature = delta.reasoningSignature;
       }
       if (delta.contentParts !== undefined) message.contentParts = delta.contentParts;
+      if (delta.reasoningBlocks !== undefined) {
+        message.reasoningBlocks = delta.reasoningBlocks;
+      }
       if (delta.toolCalls !== undefined) message.toolCalls = delta.toolCalls;
       const choice: Choice = { index, message };
       if (snapshot.finishReason !== undefined) {

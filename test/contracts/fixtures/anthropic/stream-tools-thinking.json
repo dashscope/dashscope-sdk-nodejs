@@ -1,0 +1,67 @@
+[
+  {
+    "type": "message_start",
+    "message": {
+      "id": "msg_stream_02",
+      "type": "message",
+      "role": "assistant",
+      "model": "qwen3-max",
+      "content": [],
+      "stop_reason": null,
+      "usage": { "input_tokens": 20, "output_tokens": 1 }
+    }
+  },
+  {
+    "type": "content_block_start",
+    "index": 0,
+    "content_block": { "type": "thinking", "thinking": "" }
+  },
+  {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": { "type": "thinking_delta", "thinking": "Let me " }
+  },
+  {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": { "type": "thinking_delta", "thinking": "check." }
+  },
+  {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": { "type": "signature_delta", "signature": "sig-abc" }
+  },
+  { "type": "content_block_stop", "index": 0 },
+  {
+    "type": "content_block_start",
+    "index": 1,
+    "content_block": { "type": "redacted_thinking", "data": "redacted-payload" }
+  },
+  {
+    "type": "content_block_start",
+    "index": 2,
+    "content_block": {
+      "type": "tool_use",
+      "id": "toolu_01",
+      "name": "get_weather",
+      "input": {}
+    }
+  },
+  {
+    "type": "content_block_delta",
+    "index": 2,
+    "delta": { "type": "input_json_delta", "partial_json": "{\"city\":" }
+  },
+  {
+    "type": "content_block_delta",
+    "index": 2,
+    "delta": { "type": "input_json_delta", "partial_json": "\"Hangzhou\"}" }
+  },
+  { "type": "content_block_stop", "index": 2 },
+  {
+    "type": "message_delta",
+    "delta": { "stop_reason": "tool_use" },
+    "usage": { "output_tokens": 15 }
+  },
+  { "type": "message_stop" }
+]

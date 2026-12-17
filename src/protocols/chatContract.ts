@@ -73,6 +73,13 @@ export interface ChatMessage {
   reasoningContent?: string;
   /** Opaque vendor signature; echo back verbatim with the turn. */
   reasoningSignature?: string;
+  /**
+   * Wire-shaped reasoning blocks (e.g. Anthropic thinking /
+   * redacted_thinking), echoed back verbatim on assistant turns so
+   * strict endpoints accept the replayed thinking. Takes precedence
+   * over reasoningContent + reasoningSignature when present.
+   */
+  reasoningBlocks?: Array<Record<string, unknown>>;
 }
 
 export interface ToolFunction {
@@ -87,11 +94,22 @@ export interface Tool {
   function: ToolFunction;
 }
 
+/**
+ * Anthropic-shaped tool_choice object, passed through to the wire
+ * verbatim (wire keys, e.g. `disable_parallel_tool_use`).
+ */
+export interface AnthropicToolChoice {
+  type: 'auto' | 'any' | 'none' | 'tool';
+  name?: string;
+  [wireKey: string]: unknown;
+}
+
 export type ToolChoice =
   | 'auto'
   | 'none'
   | 'required'
-  | { type: 'function'; function: { name: string } };
+  | { type: 'function'; function: { name: string } }
+  | AnthropicToolChoice;
 
 /** Input for `client.chat.completions.create`. */
 export interface ChatCompletionCreateInput {
@@ -169,6 +187,8 @@ export interface ChatCompletionMessage {
   contentParts?: Array<Record<string, unknown>>;
   reasoningContent?: string;
   reasoningSignature?: string;
+  /** Wire-shaped reasoning blocks, kept verbatim for turn replay. */
+  reasoningBlocks?: Array<Record<string, unknown>>;
   toolCalls?: ToolCall[];
 }
 
@@ -192,6 +212,8 @@ export interface Delta {
   contentParts?: Array<Record<string, unknown>>;
   reasoningContent?: string;
   reasoningSignature?: string;
+  /** Cumulative reasoning-block snapshot (Anthropic thinking). */
+  reasoningBlocks?: Array<Record<string, unknown>>;
   toolCalls?: ToolCall[];
 }
 

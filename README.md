@@ -33,6 +33,7 @@ npm install dashscope-sdk-official
 ## 状态
 
 - 稳定版 `2.0.0`（`latest`）：原生 Chat 非流式/流式、`getFinalMessage()` 流聚合、OpenAI 兼容协议（`protocol: 'openai'`）、`multimodal.chat`、`embeddings` / `multimodal.embeddings` / `rerank` / `tokenization.count` / `decision.create`。
+- 主线（待下一版本发布）：Anthropic 兼容协议（`protocol: 'anthropic'`，`/apps/anthropic/v1/messages`，含 thinking 回放与有状态流式解析）。
 - `decision.create` 需配置业务空间：`new Client({ apiKey, workspace, region })`（`/systemone` 路由仅在 workspace 级 MaaS 网关提供，模型 ID `decision-model`）。
 - 对齐锚点：[dashscope-sdk-python v2.1.6](https://github.com/dashscope/dashscope-sdk-python/tree/v2.1.6)；能力边界与跨语言映射见 `test/contracts/`。
 - 1.x 用户请继续安装 `dashscope-sdk-official@1`；`@2` 是 breaking change，不保留 1.x 兼容导出。
@@ -40,7 +41,7 @@ npm install dashscope-sdk-official
 
 ## English
 
-Official Node.js SDK v2 for Alibaba Cloud Model Studio (DashScope), aligned with the DashScope Python SDK v2 wire contract. Resource-oriented client: `client.chat.completions.create` (native / OpenAI-compatible protocols, streaming via async iteration, `getFinalMessage()` aggregation), `multimodal.chat`, `embeddings`, `multimodal.embeddings`, `rerank`, `tokenization.count`, `decision.create` (requires a workspace-scoped gateway). Requires Node.js `>=22`. Upgrading from 1.x is a breaking change — stay on `dashscope-sdk-official@1` for the legacy API surface. See `test/contracts/` for the capability matrix and cross-language mapping.
+Official Node.js SDK v2 for Alibaba Cloud Model Studio (DashScope), aligned with the DashScope Python SDK v2 wire contract. Resource-oriented client: `client.chat.completions.create` (native / OpenAI-compatible protocols, streaming via async iteration, `getFinalMessage()` aggregation), `multimodal.chat`, `embeddings`, `multimodal.embeddings`, `rerank`, `tokenization.count`, `decision.create` (requires a workspace-scoped gateway). The main branch additionally implements the Anthropic-compatible protocol (`protocol: 'anthropic'`), pending the next release. Requires Node.js `>=22`. Upgrading from 1.x is a breaking change — stay on `dashscope-sdk-official@1` for the legacy API surface. See `test/contracts/` for the capability matrix and cross-language mapping.
 
 ## 开发
 
