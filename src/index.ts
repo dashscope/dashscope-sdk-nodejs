@@ -85,3 +85,27 @@ export type {
   DecisionAnswer,
   DecisionResponse,
 } from './resources/decision/index.js';
+export type {
+  FineTune,
+  FineTuneList,
+  FineTuneEvent,
+  JobLogs,
+} from './resources/fineTunes/codec.js';
+export type {
+  FineTuneCreateInput,
+  FineTunesListInput,
+  FineTuneLogsInput,
+} from './resources/fineTunes/index.js';
+export type {
+  Deployment,
+  DeploymentList,
+  DeploymentEvent,
+} from './resources/deployments/codec.js';
+export type {
+  DeploymentCreateInput,
+  DeploymentsListInput,
+} from './resources/deployments/index.js';
+export type { JobStatus } from './core/jobStatus.js';
+export type { EmbeddingJobCreateInput } from './resources/embeddings/jobs.js';
+export type { Job, JobList, JobResult } from './runtime/jobs/codec.js';
+export type { JobsListInput, WaitOptions } from './runtime/jobs/index.js';

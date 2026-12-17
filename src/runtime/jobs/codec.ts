@@ -17,6 +17,7 @@ import {
   pythonTruthy,
   wrapProtocolErrors,
   pageFacts,
+  flattenEnvelope,
 } from '../../core/pageEnvelope.js';
 import { Page, type PageFactsInit } from '../page.js';
 
@@ -159,18 +160,6 @@ export class JobList extends Page<Job> {
 
 function protocolError(message: string): DashScopeError {
   return new DashScopeError(message, { kind: 'protocol' });
-}
-
-/** Lift `output` to the top level; envelope keys win, null values drop. */
-function flattenEnvelope(body: Record<string, unknown>): Record<string, unknown> {
-  const output = body['output'];
-  const flat: Record<string, unknown> = isRecord(output) ? { ...output } : {};
-  for (const [key, value] of Object.entries(body)) {
-    if (key !== 'output' && value !== null && value !== undefined) {
-      flat[key] = value;
-    }
-  }
-  return flat;
 }
 
 /** Image parts of a choices-style output, lifted to results shape. */

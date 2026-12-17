@@ -18,6 +18,8 @@ import { Tokenization } from './resources/tokenization/index.js';
 import { Decision } from './resources/decision/index.js';
 import { Models } from './resources/models/index.js';
 import { Files } from './resources/files/index.js';
+import { FineTunes } from './resources/fineTunes/index.js';
+import { Deployments } from './resources/deployments/index.js';
 
 export class Client {
   readonly chat: Chat;
@@ -28,6 +30,8 @@ export class Client {
   readonly decision: Decision;
   readonly models: Models;
   readonly files: Files;
+  readonly fineTunes: FineTunes;
+  readonly deployments: Deployments;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
@@ -47,6 +51,8 @@ export class Client {
     this.decision = new Decision(this.#http);
     this.models = new Models(this.#http);
     this.files = new Files(this.#http);
+    this.fineTunes = new FineTunes(this.#http);
+    this.deployments = new Deployments(this.#http);
   }
 
   /**

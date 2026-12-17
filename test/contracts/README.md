@@ -49,6 +49,10 @@
 | C4/C5 JSON POST 保留重试预算（retryable=true，500/503 可重放；chat/流不可） | request_api 重试语义 | RequestSpec.retryable=true | embeddings/rerank/decision.test.ts |
 | 分页遍历共性（bind_pagination 绑定请求偏移、has_next_page 纯偏移算术、next_page 末尾/无回调返回空、iter_pages 跨页、直接迭代只产本页 items、no-echo 网关从请求偏移推进不死循环、回调/偏移不入序列化、provider 过滤逐页生效保持过滤前 total、models/files/jobs 三页同构） | types/pagination.py BasePage | src/runtime/page.ts + models/files/jobs list 绑定 | test/runtime/page.test.ts |
 | jobs runtime（create POST /services/{service}+X-DashScope-Async、parameters 缺省省略/{} 原样、fetch GET /tasks/{id} FAILED→service 保留 code/message/requestId/headers、cancel POST /tasks/{id}/cancel、list GET /tasks 过滤器 set 才上 wire+遍历保留过滤器+扁平/output 包裹双形状+非 dict entry 丢弃+total 缺省过滤后条目数+FAILED 列表项是数据、wait 指数退避×2 封顶+sleep min(interval,remaining)+deadline 覆盖首次 fetch+UNKNOWN 终态不再轮询+CANCELED 抛出+终态快照零请求直返（含 FAILED）+AbortSignal 取消、Job 别名 task_status/submit_time/scheduled_time/end_time、results/choices 图片兜底、imageUrls/videoUrl/resultUrl、jobId 别名） | resources/_jobs.py Jobs/AsyncJobs/Job/JobList/JobResult | src/runtime/jobs/ | test/runtime/jobs.test.ts |
+| fineTunes（create POST /fine-tunes：training/validation_file_ids 字符串归一数组、validation 缺省恒发 null、hyper_parameters 缺省 {}、mode→training_type/finetunedModel→model_name 仅非 null 才发、finetuned_output 仅响应别名；get/list/cancel/delete/logs 路径矩阵+by-id encodeURIComponent；logs wire 单数 line 缺省 offset=1/line=1000、数组 join('\n') null→''、content 恒 string；终态集 SUCCEEDED/FAILED/CANCELED **排除 UNKNOWN**（与 Jobs 面相反）、wait FAILED→service（message||兜底/code/status 200/body=快照）/CANCELED→service、终态快照零请求（FAILED 快照也抛）、退避/超时/AbortSignal 同 Jobs；别名 finetuned_model/finetuned_output、create_time/created_at、end_time/finished_at、usage 裸数字→{total_tokens:int}、identity 四字段、未知键透传跳过原型冲突键；request_id 从扁平信封提升（output 内也认）） | resources/fine_tunes.py FineTune/FineTuneList/JobLogs | src/resources/fineTunes/ + core/jobStatus.ts | test/resources/fineTunes.test.ts |
+| deployments（create POST /deployments 拼 model_name+capacity+plan/suffix/model_version/template_id/deploy_spec/billing_method、get/list、scale PUT /{id}/scale body={deployed_model,capacity}、delete→JobStatus、streamEvents、无 wait；别名 model/model_name、gmt_create/created_at、gmt_modified/updated_at、capacity 三数字；module 恒 finetune） | resources/deployments.py Deployment/DeploymentList | src/resources/deployments/ | test/resources/deployments.test.ts |
+| embeddings.jobs（text-embedding 批量服务薄门面：create input={url:fileUrl} 单数+X-DashScope-Async、textType 合并 parameters 且优先、空 bag 省略 parameters、fetch/cancel/list/wait 全委托 Jobs runtime） | resources/embeddings.py EmbeddingJobs | src/resources/embeddings/jobs.ts | test/resources/embeddingJobs.test.ts |
+| job-event SSE（line-based 逐 data: 行立即派发无需空行、event:error 翻标志且该帧后停读、status: 可选 int 非法→protocol、错误帧有 status→http/无→service 200、带 status 帧提取嵌套 error.code/type/message（顶层优先）、requestId 仅 body 顶层+headers={} 历史契约、HTTP 200 JSON body 零事件、CRLF/CR/UTF-8 跨块、EOF lone-CR 末帧派发、1MiB 行上限、退出必释放流） | resources/_sse.py StreamEventMixin | src/resources/jobEvents.ts | test/resources/jobEvents.test.ts + fineTunes/deployments.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
 | G3 真实主路径（六资源全部实测；decision 需 workspace 级 MaaS 网关，模型 decision-model，共享网关无 /systemone 路由） | 指引 G3 | 公开 beta 干净消费者验证脚本（仓库外 .beta-verify/consumer） | 2026-12-17 实测通过：decision requestId=bc37e6f0-0464-9136-b655-460c5e514b87（workspace llm-hclpnqcsbf6w0bkx，cn-beijing），同 workspace chat 对照 requestId=af7c956a-fb9a-98d1-81e7-cc1104ed2f27；chat 家族/embeddings/rerank/tokenization 双 Node（22.0.0/24.16.0）冒烟与行为契约 17 项通过 |
@@ -58,7 +62,7 @@
 - `resources/tokenization/index.ts` 引用 `protocols/native/codec.ts` 的 `translateMessage`：tokenizer 的 messages 翻译与 native chat 完全同形，复用避免双份漂移。
 - `resources/multimodal/chat.ts` 委托 `resources/chat/completions.ts` 共享引擎；`resources/multimodal/embeddings.ts` 复用 `resources/embeddings/codec.ts` 响应解析——与锚点 multimodal 资源委托 chat/embeddings 的结构一致。
 - `protocols/openai/codec.ts` 引用 `protocols/native/codec.ts` 的 `translateToolCall`：tool_calls wire 形状两协议相同，协议层内部共享不跨层。
-- `core/pageEnvelope.ts` 为 models/files/jobs 共享页信封 helper（truthy 选包/页字段/TypeError 包装/envelope requestId），`core/validate.ts` 共享入参校验（invalidRequest/positiveInt），`core/businessError.ts` 共享 HTTP-200 业务拒绝检查（completionParsing 重导出保持存量导入）：三者只依赖 core，供 resources/ 与 runtime/ 共用（runtime 只依赖 core）。`runtime/page.ts` 分页遍历与 `runtime/jobs/` 作业 helper 为共享基础设施，不当公开资源；images/videos 等领域资源后续挂载。
+- `core/pageEnvelope.ts` 为 models/files/jobs/fineTunes/deployments 共享页信封 helper（truthy 选包/页字段/TypeError 包装/flattenEnvelope 扁平化），`core/validate.ts` 共享入参校验（invalidRequest/positiveInt），`core/businessError.ts` 共享 HTTP-200 业务拒绝检查（completionParsing 重导出保持存量导入），`core/jobStatus.ts` 共享 JobStatus 解析（fineTunes.cancel/delete 与 deployments.delete 同形）：只依赖 core，供 resources/ 与 runtime/ 共用（runtime 只依赖 core）。`runtime/page.ts` 分页遍历与 `runtime/jobs/` 作业 helper 为共享基础设施，不当公开资源；runtime/jobs 导出 systemClock/waitMs/WaitOptions 供 fineTunes.wait 复用（路径/终态集不同不复用 Jobs 类）。`resources/jobEvents.ts` 为 fineTunes/deployments 共享 job-event SSE helper（锚点 _sse.py 同为 resources 层共享），不 import transport。images/videos 等领域资源后续挂载。
 
 ## intentional-difference
 
@@ -85,10 +89,14 @@
 | jobs wait 单位与上界 | 秒，无上界 | 毫秒（1000/8000/86400000 缺省），三参数限 [1, 2^31−1] 防 setTimeout 溢出紧轮询；超时消息 ms 措辞 | Node 毫秒约定；定时器范围收紧 |
 | jobs 入参校验 | 不本地校验 | model/input/parameters/resources/task_id trim 非空/过滤器非空字符串/页参数与 wait 参数正整数，by-id 路径 encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
 | jobs results 漂移 | 宽松模式 url 非 string 修复为 None | 非 string → kind:protocol（非 dict 条目仍丢弃、retyped 容器仍降级 choices 兜底） | Node 收紧：畸形 wire 不静默吞掉 |
+| fineTunes/deployments 兼容模式 | raise_on_error=False 时错误帧/FAILED wait 原样返回 | 无兼容模式：error 帧一律抛、wait FAILED/CANCELED 一律抛（含终态快照） | Node 统一错误 kind 契约，无全局开关 |
+| fineTunes/deployments wait 单位与上界 | 秒，无上界 | 毫秒（复用 Jobs 缺省 1000/8000/86400000），三参数限 [1, 2^31−1]；超时消息 ms 措辞 | Node 毫秒约定；定时器范围收紧 |
+| fineTunes/deployments 入参校验 | 不本地校验 | model/file ids/capacity/页参数/logs 参数/wait 参数本地校验、by-id trim 非空+encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
+| fineTunes/deployments 列表与 usage 漂移 | pydantic 宽松修复（非 dict entry 零模型、usage 裸数字 int()） | 非 dict entry 丢弃+total 缺省过滤后计数（J1 先例）、usage Math.trunc、未知键透传跳过原型冲突键（finished/__proto__ 等） | Node 收紧：畸形 wire 不静默吞掉、防原型污染 |
 
 ## deferred（GA / 后续切片）
 
-- 其余资源（audio、finetune、批量 embeddings、images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，领域资源挂载 jobs 随后续切片）
+- 其余资源（audio、images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，fineTunes/deployments/批量 embeddings 已由 H3 落地）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
 - 错误码离线诊断（devkit.diagnosis）
 

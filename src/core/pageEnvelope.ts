@@ -39,6 +39,20 @@ export function envelopeRequestId(
   return wrapProtocolErrors(() => optString(payload, 'request_id') ?? fallback);
 }
 
+/** Lift `output` to the top level; envelope keys win, null values drop. */
+export function flattenEnvelope(body: Record<string, unknown>): Record<string, unknown> {
+  const output = body['output'];
+  const flat: Record<string, unknown> = isRecord(output) ? { ...output } : {};
+  for (const [key, value] of Object.entries(body)) {
+    // "__proto__" would replace the flat bag's prototype, letting wire
+    // values shadow real fields; it never passes through.
+    if (key !== 'output' && key !== '__proto__' && value !== null && value !== undefined) {
+      flat[key] = value;
+    }
+  }
+  return flat;
+}
+
 export interface PageFacts {
   entries: unknown[];
   pageNo: number;

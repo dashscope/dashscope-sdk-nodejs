@@ -72,7 +72,8 @@ function abortedError(): DashScopeError {
   return new DashScopeError('request aborted', { kind: 'aborted' });
 }
 
-const systemClock: JobsClock = {
+/** Default clock; domain resources with their own wait reuse it. */
+export const systemClock: JobsClock = {
   now: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<void>((resolve, reject) => {
@@ -103,7 +104,7 @@ function requireTaskId(taskId: string): void {
  * Wait durations stay within the timer range: a larger setTimeout
  * fires immediately and would turn the backoff into tight polling.
  */
-function waitMs(value: unknown, name: string): number {
+export function waitMs(value: unknown, name: string): number {
   const ms = positiveInt(value, name);
   if (ms > MAX_TIMEOUT_MS) {
     throw invalidRequest(`${name} must be at most ${MAX_TIMEOUT_MS} milliseconds`);

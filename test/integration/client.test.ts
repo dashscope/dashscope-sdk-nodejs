@@ -45,6 +45,12 @@ describe('integration/client', () => {
       assert.equal(typeof client.files.list, 'function');
       assert.equal(typeof client.files.get, 'function');
       assert.equal(typeof client.files.delete, 'function');
+      assert.equal(typeof client.fineTunes.create, 'function');
+      assert.equal(typeof client.fineTunes.wait, 'function');
+      assert.equal(typeof client.deployments.create, 'function');
+      assert.equal(typeof client.deployments.scale, 'function');
+      assert.equal(typeof client.embeddings.jobs.create, 'function');
+      assert.equal(typeof client.embeddings.jobs.wait, 'function');
     } finally {
       client.close();
     }
