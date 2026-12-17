@@ -47,6 +47,8 @@
 | files.upload/list/get/delete（multipart POST /files 缓冲字节重试重发全 body、purpose 仅本地 fine-tune/fine_tune jsonl 门禁不上 wire（通用换行切行、fatal UTF-8 解码）、descriptions 可选文本字段、uploaded_files 首项解析、list data-only truthy 选包+页字段+drifted/标量/bare-list 降级、get/delete by-id 空/空白 id 本地拒绝、delete deleted 缺省 true、缺文件 400 InvalidParameter 事实保留不虚构 404、uploaded_at/upload_time 别名、envelope 覆盖 entry 自带键） | resources/files.py _parse_upload/_parse_list/_parse_file/_parse_delete/_require_file_id | src/resources/files/codec.ts + index.ts | test/resources/files.test.ts |
 | multipart 传输端口（RequestSpec.multipart 缓冲字节、每 attempt 新 boundary 重建 body、content-disposition 引号/CRLF 与 part content-type CRLF 净化防部分头注入、二进制字节精确零拷贝视图、与 JSON body 互斥优先级） | files.upload files= 表单语义 | src/transport/http/multipart.ts + httpClient.ts | test/transport/multipart.test.ts + files.test.ts |
 | C4/C5 JSON POST 保留重试预算（retryable=true，500/503 可重放；chat/流不可） | request_api 重试语义 | RequestSpec.retryable=true | embeddings/rerank/decision.test.ts |
+| 分页遍历共性（bind_pagination 绑定请求偏移、has_next_page 纯偏移算术、next_page 末尾/无回调返回空、iter_pages 跨页、直接迭代只产本页 items、no-echo 网关从请求偏移推进不死循环、回调/偏移不入序列化、provider 过滤逐页生效保持过滤前 total、models/files/jobs 三页同构） | types/pagination.py BasePage | src/runtime/page.ts + models/files/jobs list 绑定 | test/runtime/page.test.ts |
+| jobs runtime（create POST /services/{service}+X-DashScope-Async、parameters 缺省省略/{} 原样、fetch GET /tasks/{id} FAILED→service 保留 code/message/requestId/headers、cancel POST /tasks/{id}/cancel、list GET /tasks 过滤器 set 才上 wire+遍历保留过滤器+扁平/output 包裹双形状+非 dict entry 丢弃+total 缺省过滤后条目数+FAILED 列表项是数据、wait 指数退避×2 封顶+sleep min(interval,remaining)+deadline 覆盖首次 fetch+UNKNOWN 终态不再轮询+CANCELED 抛出+终态快照零请求直返（含 FAILED）+AbortSignal 取消、Job 别名 task_status/submit_time/scheduled_time/end_time、results/choices 图片兜底、imageUrls/videoUrl/resultUrl、jobId 别名） | resources/_jobs.py Jobs/AsyncJobs/Job/JobList/JobResult | src/runtime/jobs/ | test/runtime/jobs.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
 | G3 真实主路径（六资源全部实测；decision 需 workspace 级 MaaS 网关，模型 decision-model，共享网关无 /systemone 路由） | 指引 G3 | 公开 beta 干净消费者验证脚本（仓库外 .beta-verify/consumer） | 2026-12-17 实测通过：decision requestId=bc37e6f0-0464-9136-b655-460c5e514b87（workspace llm-hclpnqcsbf6w0bkx，cn-beijing），同 workspace chat 对照 requestId=af7c956a-fb9a-98d1-81e7-cc1104ed2f27；chat 家族/embeddings/rerank/tokenization 双 Node（22.0.0/24.16.0）冒烟与行为契约 17 项通过 |
@@ -56,7 +58,7 @@
 - `resources/tokenization/index.ts` 引用 `protocols/native/codec.ts` 的 `translateMessage`：tokenizer 的 messages 翻译与 native chat 完全同形，复用避免双份漂移。
 - `resources/multimodal/chat.ts` 委托 `resources/chat/completions.ts` 共享引擎；`resources/multimodal/embeddings.ts` 复用 `resources/embeddings/codec.ts` 响应解析——与锚点 multimodal 资源委托 chat/embeddings 的结构一致。
 - `protocols/openai/codec.ts` 引用 `protocols/native/codec.ts` 的 `translateToolCall`：tool_calls wire 形状两协议相同，协议层内部共享不跨层。
-- `resources/pageEnvelope.ts` 为 models/files 共享页信封 helper（truthy 选包/页字段/TypeError 包装/envelope requestId），`resources/validate.ts` 共享入参校验（invalidRequest/positiveInt）：锚点各目录资源同形解析，J1 runtime 分页遍历在其上构建。
+- `core/pageEnvelope.ts` 为 models/files/jobs 共享页信封 helper（truthy 选包/页字段/TypeError 包装/envelope requestId），`core/validate.ts` 共享入参校验（invalidRequest/positiveInt），`core/businessError.ts` 共享 HTTP-200 业务拒绝检查（completionParsing 重导出保持存量导入）：三者只依赖 core，供 resources/ 与 runtime/ 共用（runtime 只依赖 core）。`runtime/page.ts` 分页遍历与 `runtime/jobs/` 作业 helper 为共享基础设施，不当公开资源；images/videos 等领域资源后续挂载。
 
 ## intentional-difference
 
@@ -78,11 +80,15 @@
 | files 缺文件重分类 | BadRequestError→NotFoundError 子类（保留 status/code/requestId） | 统一 kind:http，code/status/requestId/message 原样保留，无子类重分类 | Node 统一 kind 契约；判别用 kind/code 不用子类 |
 | files 入参校验 | file_path/purpose 不校验类型，file_id 仅 truthy 检查 | filePath/purpose/description 类型校验、pageNo/pageSize 正整数、file_id trim 非空、by-id 路径 encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
 | files 本地 IO/jsonl 失败 | SdkError code sdk.IoError / ValueError | kind:invalid_request code sdk.IoError（ENOENT→file not found，其余→Local I/O failed）/ jsonl 门禁 invalid_request | Node 统一 kind 契约，保留 sdk.IoError 码 |
+| 分页同步/异步双遍历 | BasePage 同步/异步两套方法+误用守卫 TypeError | 单一异步遍历（nextPage/iterPages/asyncIterator），无误用守卫 | Node 单一异步客户端 |
+| jobs 兼容模式 | raise_on_error=False 时 FAILED/CANCELED/错误信封原样返回 | 无兼容模式：FAILED fetch 一律 service，CANCELED wait 一律抛出；终态 FAILED 快照 wait 直返（锚点同） | Node 统一错误 kind 契约，无全局开关 |
+| jobs wait 单位与上界 | 秒，无上界 | 毫秒（1000/8000/86400000 缺省），三参数限 [1, 2^31−1] 防 setTimeout 溢出紧轮询；超时消息 ms 措辞 | Node 毫秒约定；定时器范围收紧 |
+| jobs 入参校验 | 不本地校验 | model/input/parameters/resources/task_id trim 非空/过滤器非空字符串/页参数与 wait 参数正整数，by-id 路径 encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
+| jobs results 漂移 | 宽松模式 url 非 string 修复为 None | 非 string → kind:protocol（非 dict 条目仍丢弃、retyped 容器仍降级 choices 兜底） | Node 收紧：畸形 wire 不静默吞掉 |
 
 ## deferred（GA / 后续切片）
 
-- 其余资源（audio、finetune、jobs 批量等；models/files 已由 C7/C8 落地）
-- 分页遍历共性（BasePage iter_pages/next_page/bind_pagination，随 J1 runtime 切片；models/files 页字段与 hasNextPage 已交付）
+- 其余资源（audio、finetune、批量 embeddings、images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，领域资源挂载 jobs 随后续切片）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
 - 错误码离线诊断（devkit.diagnosis）
 

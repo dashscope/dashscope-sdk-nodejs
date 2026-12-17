@@ -1,12 +1,13 @@
 /**
- * Shared page-envelope helpers for catalog resources (models, files).
- * The anchor reads every catalog page with the same shape: a truthy
- * bag pick, drifted item lists degrade to empty, `total` falls back to
- * the item count, and a bare list reads as one whole page. The J1
- * runtime slice builds page-walking (iter_pages/next_page) on top.
+ * Shared page-envelope helpers for catalog resources (models, files)
+ * and the jobs runtime. The anchor reads every catalog page with the
+ * same shape: a truthy bag pick, drifted item lists degrade to empty,
+ * `total` falls back to the item count, and a bare list reads as one
+ * whole page. Lives in core so both resources/ and runtime/ may use it
+ * (runtime depends on core only). Page-walking itself is runtime/page.ts.
  */
-import { DashScopeError } from '../core/errors.js';
-import { isRecord, optString, optNumber } from '../core/json.js';
+import { DashScopeError } from './errors.js';
+import { isRecord, optString, optNumber } from './json.js';
 
 /** Python truthiness: the anchor picks bags with `output or data or {}`. */
 export function pythonTruthy(value: unknown): boolean {

@@ -10,13 +10,14 @@
  */
 import { DashScopeError } from '../../core/errors.js';
 import { isRecord, optString, optNumber } from '../../core/json.js';
-import { assertNoBusinessError } from '../../protocols/completionParsing.js';
+import { assertNoBusinessError } from '../../core/businessError.js';
+import { Page, type PageFactsInit } from '../../runtime/page.js';
 import {
   pythonTruthy,
   wrapProtocolErrors,
   envelopeRequestId,
   pageFacts,
-} from '../pageEnvelope.js';
+} from '../../core/pageEnvelope.js';
 
 export const FILES_PATH = '/files';
 
@@ -32,13 +33,24 @@ export interface File {
   [wireKey: string]: unknown;
 }
 
-export interface FileList {
-  requestId?: string;
-  pageNo: number;
-  pageSize: number;
-  totalCount: number;
+export interface FileListInit extends PageFactsInit {
   files: File[];
-  readonly hasNextPage: boolean;
+  requestId?: string;
+}
+
+export class FileList extends Page<File> {
+  requestId?: string;
+  files: File[];
+
+  constructor(init: FileListInit) {
+    super(init);
+    this.files = init.files;
+    if (init.requestId !== undefined) this.requestId = init.requestId;
+  }
+
+  get items(): File[] {
+    return this.files;
+  }
 }
 
 export interface DeletionStatus {
@@ -102,16 +114,15 @@ export function parseFileList(payload: unknown, requestId?: string): FileList {
   assertNoBusinessError(payload, requestId);
   return wrapProtocolErrors(() => {
     const { entries, pageNo, pageSize, totalCount } = pageFacts(dataBag(payload), 'files');
-    const list: FileList = {
+    const init: FileListInit = {
       pageNo,
       pageSize,
       totalCount,
       files: entries.map(parseFileEntry),
-      hasNextPage: pageNo * pageSize < totalCount,
     };
     const rid = envelopeRequestId(payload, requestId);
-    if (rid !== undefined) list.requestId = rid;
-    return list;
+    if (rid !== undefined) init.requestId = rid;
+    return new FileList(init);
   });
 }
 

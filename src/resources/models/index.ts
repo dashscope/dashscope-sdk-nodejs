@@ -5,14 +5,14 @@
  * Aligned with the anchor's resources/models.py.
  *
  * `provider` filters client-side per page; `totalCount` always stays
- * the pre-filter catalog total. Page-walking helpers (iter_pages /
- * next_page) belong to the shared pagination runtime slice.
+ * the pre-filter catalog total. Pages walk via the shared pagination
+ * runtime (nextPage / iterPages), advancing from the requested offsets.
  */
 import { DashScopeError } from '../../core/errors.js';
 import { isRecord, isString } from '../../core/json.js';
 import type { RequestPort } from '../../core/request.js';
 import type { RequestOptions } from '../../config/options.js';
-import { invalidRequest, positiveInt } from '../validate.js';
+import { invalidRequest, positiveInt } from '../../core/validate.js';
 import {
   MODELS_PATH,
   MODEL_NOT_EXIST,
@@ -22,7 +22,7 @@ import {
   type Model,
   type ModelList,
 } from './codec.js';
-import { envelopeRequestId } from '../pageEnvelope.js';
+import { envelopeRequestId } from '../../core/pageEnvelope.js';
 
 export interface ModelsListInput {
   pageNo?: number;
@@ -62,9 +62,23 @@ export class Models {
     );
     const list = parseModelList(response.body, response.requestId);
     if (provider !== undefined) {
-      return { ...list, models: list.models.filter((m) => matchProvider(m, provider)) };
+      // Narrow this page's items in place so the bound traversal and
+      // the pre-filter totalCount survive.
+      list.models = list.models.filter((m) => matchProvider(m, provider));
     }
-    return list;
+    return list.bindPagination(
+      (nextNo, nextSize) =>
+        this.list(
+          {
+            pageNo: nextNo,
+            pageSize: nextSize,
+            ...(provider !== undefined ? { provider } : {}),
+          },
+          options,
+        ),
+      pageNo,
+      pageSize,
+    );
   }
 
   async get(model: string, options?: RequestOptions): Promise<Model> {

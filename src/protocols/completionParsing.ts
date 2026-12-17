@@ -5,7 +5,7 @@
  * raise `protocol`; HTTP-200 business rejections raise `service`.
  */
 import { DashScopeError } from '../core/errors.js';
-import { isRecord, isString, optString, optNumber, optErrorCode } from '../core/json.js';
+import { isRecord, isString, optString, optNumber } from '../core/json.js';
 import type {
   ChatCompletionChunk,
   ChatCompletionMessage,
@@ -19,25 +19,9 @@ function protocolError(message: string): DashScopeError {
   return new DashScopeError(message, { kind: 'protocol' });
 }
 
-export function assertNoBusinessError(
-  body: Record<string, unknown>,
-  requestId?: string,
-): void {
-  // Gateways type the business code as string or number (anchor errors.py
-  // truthy check); a numeric code must not pass as success.
-  const code = optErrorCode(body, 'code');
-  if (code !== undefined) {
-    throw new DashScopeError(
-      isString(body['message']) ? body['message'] : code,
-      {
-        kind: 'service',
-        code,
-        requestId: optString(body, 'request_id') ?? requestId,
-        body,
-      },
-    );
-  }
-}
+// The HTTP-200 business rejection check is core-level (the jobs runtime
+// uses it too); re-exported here for the protocol/resource importers.
+export { assertNoBusinessError } from '../core/businessError.js';
 
 export function parseToolCalls(value: unknown): ToolCall[] | undefined {
   if (value === undefined || value === null) {

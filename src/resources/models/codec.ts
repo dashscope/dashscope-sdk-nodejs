@@ -11,13 +11,14 @@
  */
 import { DashScopeError } from '../../core/errors.js';
 import { isRecord, isBoolean, optString } from '../../core/json.js';
-import { assertNoBusinessError } from '../../protocols/completionParsing.js';
+import { assertNoBusinessError } from '../../core/businessError.js';
+import { Page, type PageFactsInit } from '../../runtime/page.js';
 import {
   pythonTruthy,
   wrapProtocolErrors,
   envelopeRequestId,
   pageFacts,
-} from '../pageEnvelope.js';
+} from '../../core/pageEnvelope.js';
 
 export const MODELS_PATH = '/models';
 
@@ -34,15 +35,24 @@ export interface Model {
   [wireKey: string]: unknown;
 }
 
-export interface ModelList {
-  requestId?: string;
-  pageNo: number;
-  pageSize: number;
-  /** Pre-filter catalog total; the provider filter is client-side. */
-  totalCount: number;
+export interface ModelListInit extends PageFactsInit {
   models: Model[];
-  /** True while the unfiltered catalog has more pages. */
-  readonly hasNextPage: boolean;
+  requestId?: string;
+}
+
+export class ModelList extends Page<Model> {
+  requestId?: string;
+  models: Model[];
+
+  constructor(init: ModelListInit) {
+    super(init);
+    this.models = init.models;
+    if (init.requestId !== undefined) this.requestId = init.requestId;
+  }
+
+  get items(): Model[] {
+    return this.models;
+  }
 }
 
 function protocolError(message: string): DashScopeError {
@@ -100,15 +110,15 @@ export function parseModelList(payload: unknown, requestId?: string): ModelList 
   return wrapProtocolErrors(() => {
     const { entries, pageNo, pageSize, totalCount } = pageFacts(pageBag(payload), 'models');
     const rid = envelopeRequestId(payload, requestId);
-    const list: ModelList = {
+    const init: ModelListInit = {
       pageNo,
       pageSize,
+      // Pre-filter catalog total; the provider filter is client-side.
       totalCount,
       models: entries.map(parseModelEntry),
-      hasNextPage: pageNo * pageSize < totalCount,
     };
-    if (rid !== undefined) list.requestId = rid;
-    return list;
+    if (rid !== undefined) init.requestId = rid;
+    return new ModelList(init);
   });
 }
 

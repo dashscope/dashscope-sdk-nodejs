@@ -13,7 +13,7 @@ import { basename } from 'node:path';
 import { isRecord, isString } from '../../core/json.js';
 import type { RequestPort } from '../../core/request.js';
 import type { RequestOptions } from '../../config/options.js';
-import { invalidRequest, positiveInt } from '../validate.js';
+import { invalidRequest, positiveInt } from '../../core/validate.js';
 import {
   FILES_PATH,
   parseFileList,
@@ -145,7 +145,11 @@ export class Files {
       },
       options,
     );
-    return parseFileList(response.body, response.requestId);
+    return parseFileList(response.body, response.requestId).bindPagination(
+      (nextNo, nextSize) => this.list({ pageNo: nextNo, pageSize: nextSize }, options),
+      pageNo,
+      pageSize,
+    );
   }
 
   async get(fileId: string, options?: RequestOptions): Promise<File> {

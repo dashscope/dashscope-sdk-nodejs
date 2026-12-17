@@ -3,7 +3,7 @@
  * kind `invalid_request` before any network work (Node tightening over
  * the anchor, registered in the contract matrix).
  */
-import { DashScopeError } from '../core/errors.js';
+import { DashScopeError } from './errors.js';
 
 export function invalidRequest(message: string, code?: string): DashScopeError {
   return new DashScopeError(message, {
