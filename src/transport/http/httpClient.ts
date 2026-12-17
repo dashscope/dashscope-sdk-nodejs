@@ -38,6 +38,7 @@ import {
   isRetryableConnectionError,
   isRetryableStatus,
 } from './retry.js';
+import { encodeMultipart, mintBoundary } from './multipart.js';
 
 export const CONNECT_TIMEOUT_MS = 5_000;
 export const ERROR_BODY_CAP_BYTES = 64 * 1024;
@@ -278,7 +279,7 @@ export class HttpClient implements RequestPort {
     if (this.#config.workspace !== undefined) {
       headers['x-dashscope-workspace'] = this.#config.workspace;
     }
-    if (spec.body !== undefined) {
+    if (spec.body !== undefined && spec.multipart === undefined) {
       headers['content-type'] = 'application/json';
     }
     headers['accept'] =
@@ -432,11 +433,20 @@ export class HttpClient implements RequestPort {
     }, CONNECT_TIMEOUT_MS);
     let response: AxiosResponse<Readable>;
     try {
+      // Multipart bodies are rebuilt per attempt with a fresh boundary;
+      // buffered bytes make the retry re-send the full payload.
+      let data: string | Buffer | undefined = payload;
+      const headers = this.#headers(spec, clientRequestId);
+      if (spec.multipart !== undefined) {
+        const boundary = mintBoundary();
+        data = encodeMultipart(spec.multipart, boundary);
+        headers['content-type'] = `multipart/form-data; boundary=${boundary}`;
+      }
       response = await this.#axios.request<Readable>({
         url,
         method: spec.method,
-        headers: this.#headers(spec, clientRequestId),
-        data: payload,
+        headers,
+        data,
         signal: AbortSignal.any([execution.signal, connect.signal]),
       });
     } catch (cause) {

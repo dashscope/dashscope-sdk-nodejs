@@ -12,33 +12,23 @@ import { DashScopeError } from '../../core/errors.js';
 import { isRecord, isString } from '../../core/json.js';
 import type { RequestPort } from '../../core/request.js';
 import type { RequestOptions } from '../../config/options.js';
+import { invalidRequest, positiveInt } from '../validate.js';
 import {
   MODELS_PATH,
   MODEL_NOT_EXIST,
   parseModelList,
   parseModelGet,
   matchProvider,
-  envelopeRequestId,
   type Model,
   type ModelList,
 } from './codec.js';
+import { envelopeRequestId } from '../pageEnvelope.js';
 
 export interface ModelsListInput {
   pageNo?: number;
   pageSize?: number;
   /** Case-insensitive match on provider or source; client-side. */
   provider?: string;
-}
-
-function invalidRequest(message: string): DashScopeError {
-  return new DashScopeError(message, { kind: 'invalid_request' });
-}
-
-function positiveInt(value: unknown, name: string): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw invalidRequest(`${name} must be a positive integer`);
-  }
-  return value;
 }
 
 export class Models {

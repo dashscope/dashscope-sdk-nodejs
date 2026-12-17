@@ -41,6 +41,10 @@ describe('integration/client', () => {
       assert.equal(typeof client.decision.create, 'function');
       assert.equal(typeof client.models.list, 'function');
       assert.equal(typeof client.models.get, 'function');
+      assert.equal(typeof client.files.upload, 'function');
+      assert.equal(typeof client.files.list, 'function');
+      assert.equal(typeof client.files.get, 'function');
+      assert.equal(typeof client.files.delete, 'function');
     } finally {
       client.close();
     }

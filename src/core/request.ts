@@ -28,6 +28,24 @@ export interface ByteStream extends AsyncIterable<Uint8Array> {
   destroy(): void;
 }
 
+/**
+ * Multipart form upload. File content is buffered bytes, never a live
+ * handle: transport retries must re-send the full body (anchor
+ * files.upload semantics).
+ */
+export interface MultipartForm {
+  /** Plain text form fields (e.g. `descriptions`). */
+  fields?: Readonly<Record<string, string>>;
+  file: {
+    /** Form field name carrying the file (anchor spells it `files`). */
+    field: string;
+    filename: string;
+    content: Uint8Array;
+    /** Part content type; defaults to application/octet-stream. */
+    contentType?: string;
+  };
+}
+
 export interface RequestSpec {
   route: RouteKind;
   method: HttpMethod;
@@ -38,6 +56,8 @@ export interface RequestSpec {
   headers?: Readonly<Record<string, string>>;
   /** JSON body; serialized once by the transport. */
   body?: unknown;
+  /** Multipart form; takes precedence over `body` when both are set. */
+  multipart?: MultipartForm;
   responseMode: 'json' | 'stream';
   /**
    * Explicit replay eligibility, mirroring the anchor's request_api

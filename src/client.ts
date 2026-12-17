@@ -17,6 +17,7 @@ import { Rerank } from './resources/rerank/index.js';
 import { Tokenization } from './resources/tokenization/index.js';
 import { Decision } from './resources/decision/index.js';
 import { Models } from './resources/models/index.js';
+import { Files } from './resources/files/index.js';
 
 export class Client {
   readonly chat: Chat;
@@ -26,6 +27,7 @@ export class Client {
   readonly tokenization: Tokenization;
   readonly decision: Decision;
   readonly models: Models;
+  readonly files: Files;
   #http: HttpClient;
 
   constructor(options: ClientOptions = {}) {
@@ -44,6 +46,7 @@ export class Client {
     this.tokenization = new Tokenization(this.#http);
     this.decision = new Decision(this.#http);
     this.models = new Models(this.#http);
+    this.files = new Files(this.#http);
   }
 
   /**

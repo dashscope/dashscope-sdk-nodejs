@@ -68,6 +68,15 @@ export type {
 } from './resources/models/codec.js';
 export type { ModelsListInput } from './resources/models/index.js';
 export type {
+  File,
+  FileList,
+  DeletionStatus,
+} from './resources/files/codec.js';
+export type {
+  FileUploadInput,
+  FilesListInput,
+} from './resources/files/index.js';
+export type {
   ChoiceQuestion,
   NoulQuestion,
   ScoreQuestion,

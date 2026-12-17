@@ -44,6 +44,8 @@
 | tokenization.count（/tokenizer、prompt 或 messages+prompt 追加 user turn、usage 缺省零、token_ids/tokens 透传） | resources/tokenization.py | src/resources/tokenization/index.ts | test/resources/tokenization.test.ts |
 | decision.create（compatible 路由固定 /systemone 不受 protocol 影响、choice/noul/score 本地校验+未知 type 透传、HTTP-200 顶层/嵌套 error→service、answers 键镜像 question id） | resources/decision.py | src/resources/decision/index.ts | test/resources/decision.test.ts |
 | models.list/get（native GET /models 共享端点、list query page_no/page_size 缺省 1/10、get query model+page_no=1+page_size=1、output or data or {} truthy 选包、bare-list 整页、total 缺省 len(models)、drifted models/标量页降级空页不污染 total、provider 客户端过滤大小写不敏感匹配 provider/source 且 totalCount 保持过滤前、open_source/opensource 别名、未知键透传、get 空结果→service Model.NotExist 保持 200 不虚构 404、envelope 覆盖 entry 自带键、GET retryable=true） | resources/models.py _parse_list/_parse_get_models/_match_provider | src/resources/models/codec.ts + index.ts | test/resources/models.test.ts |
+| files.upload/list/get/delete（multipart POST /files 缓冲字节重试重发全 body、purpose 仅本地 fine-tune/fine_tune jsonl 门禁不上 wire（通用换行切行、fatal UTF-8 解码）、descriptions 可选文本字段、uploaded_files 首项解析、list data-only truthy 选包+页字段+drifted/标量/bare-list 降级、get/delete by-id 空/空白 id 本地拒绝、delete deleted 缺省 true、缺文件 400 InvalidParameter 事实保留不虚构 404、uploaded_at/upload_time 别名、envelope 覆盖 entry 自带键） | resources/files.py _parse_upload/_parse_list/_parse_file/_parse_delete/_require_file_id | src/resources/files/codec.ts + index.ts | test/resources/files.test.ts |
+| multipart 传输端口（RequestSpec.multipart 缓冲字节、每 attempt 新 boundary 重建 body、content-disposition 引号/CRLF 与 part content-type CRLF 净化防部分头注入、二进制字节精确零拷贝视图、与 JSON body 互斥优先级） | files.upload files= 表单语义 | src/transport/http/multipart.ts + httpClient.ts | test/transport/multipart.test.ts + files.test.ts |
 | C4/C5 JSON POST 保留重试预算（retryable=true，500/503 可重放；chat/流不可） | request_api 重试语义 | RequestSpec.retryable=true | embeddings/rerank/decision.test.ts |
 | 双格式 tarball、干净消费者 require/import、版本一致、import 无副作用（G1） | 指引 G1 | scripts/verify-artifact.mjs | Node 22.0.0 与 24.16.0 实测通过 |
 | G2 真实冒烟（qwen-plus 非流 + 流，legacy 共享网关，finish=stop，requestId 正常） | 指引 G2 | scripts/smoke.mjs | 2026-12-15 实测通过：非流 requestId=b9bc8977-170a-9be8-bfca-34bfd756f897，流 requestId=ad2827f9-6350-91f4-8d02-fbbd3f7c53a3 |
@@ -54,6 +56,7 @@
 - `resources/tokenization/index.ts` 引用 `protocols/native/codec.ts` 的 `translateMessage`：tokenizer 的 messages 翻译与 native chat 完全同形，复用避免双份漂移。
 - `resources/multimodal/chat.ts` 委托 `resources/chat/completions.ts` 共享引擎；`resources/multimodal/embeddings.ts` 复用 `resources/embeddings/codec.ts` 响应解析——与锚点 multimodal 资源委托 chat/embeddings 的结构一致。
 - `protocols/openai/codec.ts` 引用 `protocols/native/codec.ts` 的 `translateToolCall`：tool_calls wire 形状两协议相同，协议层内部共享不跨层。
+- `resources/pageEnvelope.ts` 为 models/files 共享页信封 helper（truthy 选包/页字段/TypeError 包装/envelope requestId），`resources/validate.ts` 共享入参校验（invalidRequest/positiveInt）：锚点各目录资源同形解析，J1 runtime 分页遍历在其上构建。
 
 ## intentional-difference
 
@@ -72,11 +75,14 @@
 | models 入参校验 | page_no/page_size/provider 不本地校验 | pageNo/pageSize 正整数、provider 非空字符串，否则 invalid_request | Node 收紧：非法入参不出网 |
 | models open_source 漂移 | strict=False 时修复忽略 | 非 boolean → kind:protocol | Node 收紧：畸形 wire 不静默吞掉 |
 | models get 漂移 models | truthy 非 list 原样返回后硬失败（裸 TypeError） | kind:protocol，不误报 Model.NotExist | Node 统一错误 kind 体系；缺失/空数组仍读空→NotExist |
+| files 缺文件重分类 | BadRequestError→NotFoundError 子类（保留 status/code/requestId） | 统一 kind:http，code/status/requestId/message 原样保留，无子类重分类 | Node 统一 kind 契约；判别用 kind/code 不用子类 |
+| files 入参校验 | file_path/purpose 不校验类型，file_id 仅 truthy 检查 | filePath/purpose/description 类型校验、pageNo/pageSize 正整数、file_id trim 非空、by-id 路径 encodeURIComponent，否则 invalid_request | Node 收紧：非法入参不出网、防路径注入 |
+| files 本地 IO/jsonl 失败 | SdkError code sdk.IoError / ValueError | kind:invalid_request code sdk.IoError（ENOENT→file not found，其余→Local I/O failed）/ jsonl 门禁 invalid_request | Node 统一 kind 契约，保留 sdk.IoError 码 |
 
 ## deferred（GA / 后续切片）
 
-- 其余资源（audio、files、finetune、jobs 批量等；models 已由 C7 落地）
-- 分页遍历共性（BasePage iter_pages/next_page/bind_pagination，随 J1 runtime 切片；models 页字段与 hasNextPage 已交付，files 随 C8 对齐）
+- 其余资源（audio、finetune、jobs 批量等；models/files 已由 C7/C8 落地）
+- 分页遍历共性（BasePage iter_pages/next_page/bind_pagination，随 J1 runtime 切片；models/files 页字段与 hasNextPage 已交付）
 - WebSocket 传输（wss 网关、realtime/inference 路径）
 - 错误码离线诊断（devkit.diagnosis）
 
