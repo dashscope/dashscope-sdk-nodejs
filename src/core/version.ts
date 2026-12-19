@@ -3,4 +3,4 @@
  * the bundled CJS/ESM artifacts behave identically); a packaging test
  * asserts it matches package.json.
  */
-export const SDK_VERSION = '2.0.0';
+export const SDK_VERSION = '2.1.0';

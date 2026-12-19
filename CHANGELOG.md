@@ -1,5 +1,48 @@
 # Changelog
 
+## 2.1.0 - 2026-12-19
+
+对齐 Python SDK v2.1.6（tag `v2.1.6`，commit `7ddabcbd38229e4a6f683f00addfa8187c4bf18b`）的能力扩展版：在 GA 六资源之上交付 anthropic 兼容协议、资源目录与管理面、音频全家族（HTTP + WebSocket）、apps/tingwu 与异步任务运行时。相对 2.0.0 无破坏性变更。
+
+### 协议
+
+- Anthropic 兼容协议（`protocol: 'anthropic'`，`/apps/anthropic/v1/messages`）：system 拆分与 cache_control、tool_use/tool_result 翻译、thinking 回放（reasoningBlocks verbatim 优先）、max_tokens 缺省 4096、stop_reason 映射；流式 per-stream 有状态解析（content_block 累积、usage 跨事件 merge、并发流隔离）。非 native 协议 + 自定义网关需显式 `protocolBaseURL`。
+
+### 资源目录与管理面
+
+- `models.list` / `models.get`：provider 客户端过滤（大小写不敏感）、Model.NotExist 保留服务器 200 事实、分页遍历。
+- `files.upload` / `list` / `get` / `delete`：缓冲 multipart 上传（重试重发全量）、fine-tune jsonl 本地门禁。
+- `fineTunes` / `deployments`：create/get/list/delete、logs、`streamEvents` 事件流、deployments.scale；wait 毫秒单位与指数退避。
+- `embeddings.jobs`：text-embedding 批量服务（create/fetch/cancel/list/wait）。
+- 异步任务运行时：统一 Job/JobList 快照、wait（AbortSignal 可取消、UNKNOWN 终态）、分页遍历（nextPage/iterPages/asyncIterator）。
+
+### 音频（HTTP）
+
+- `audio.httpTts.synthesize` / `stream`：qwen-audio-/qwen-tts 路由、SSE 分帧、base64 严格解码、错误帧分类。
+- `audio.customization`：vocabularies / voices / voiceDesign 管理面；`audio.phrases` 热词编译与管理。
+
+### 应用与听悟
+
+- `apps.completions.create`：非流/流（line-based SSE）；`tingwu.call` 离线转写与 `tingwu.realtime` 实时会话。
+
+### WebSocket
+
+- WS 传输基础：duplex 会话（run/continue/finish/cancel 幂等）、有界 1024 帧队列、读空闲超时、AbortSignal 取消、workspace 级 WS 端点推导；新增运行时依赖 `ws`。
+- `audio.tts` SynthesisSession：流式合成会话（events/audioChunks、usage/lastResponse/firstPackageDelay 指标）。
+- `audio.asr`：批量转写（transcribe/wait）与实时识别 Recognition（sendAudioFrame/updateContext）。
+- `audio.realtime`：Omni/Qwen-Audio/Livetranslate 五协议 raw 会话（builder 参数矩阵、recoverable/fatal 错误分层）。
+- `audio.live`：Qwen-Live 会话（session 生命周期、delegation 三模式、音频/指令/思考/评论追加、函数回传、cancel 立即 abort）；28 个 EVENT_* 常量包根导出。
+
+### 验证
+
+- 749 项契约/单元测试全通过；每切片经独立代码评审闭环，锚点逐分支核验；制品验真（CJS/ESM 双入口、版本一致性）通过。
+- 真实网关冒烟（2026-12-19）全部通过：chat 非流/流、embeddings 批量、多模态向量、rerank 排序、tokenization 计数、decision（workspace 网关）、models.list/get、files 上传/列表/查询/删除全生命周期、fineTunes/deployments 列表、embeddings.jobs 任务面、audio.tts.http 合成与 SSE 流式（qwen3-tts-flash）、anthropic 协议非流。WS 会话面（tts/asr/realtime/live）与 apps/tingwu 的真实证据随后续版本补。
+
+### 能力边界
+
+- images/videos 等其余资源、共享连接 WsConnection/WsTask 多任务复用、websocketBaseURL 选项延后（见 `test/contracts/` deferred 登记）；devkit/AgentStudio/1.x 兼容面不迁入。
+- 运行时基线 Node.js `>=22` 不变；`decision.create` 仍需 workspace 级网关与 `decision-model`。
+
 ## 2.0.0 - 2026-12-17
 
 首个 v2 稳定版（GA），对齐 Python SDK v2.1.6（commit `7ddabcbd38229e4a6f683f00addfa8187c4bf18b`）。交付核心推理六资源：`chat.completions`（native/openai 双协议、非流/流/`getFinalMessage` 聚合）、`multimodal.chat`、`embeddings`、`multimodal.embeddings`、`rerank`、`tokenization.count`、`decision.create`。

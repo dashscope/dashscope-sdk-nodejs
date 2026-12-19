@@ -138,6 +138,7 @@
 - 其余资源（images/videos 等；models/files 已由 C7/C8 落地，jobs/分页共性已由 J1 落地，fineTunes/deployments/批量 embeddings 已由 H3 落地，audio HTTP 平面（httpTts/customization/phrases）已由 H2 落地，apps/tingwu 离线 call 已由 H4 落地）
 - WebSocket：传输基础已由 W1 落地（duplex WsSession/WS 端点/WsPort 端口）；audio.tts WS 会话与 tingwu.realtime 已由 W2a 落地；audio.asr（批量转写+实时识别）已由 W2b 落地；audio.realtime（Omni/Qwen-Audio/Livetranslate 五协议）已由 W2c 落地（raw 端口族+共享握手）；audio.live（Qwen-Live）已由 W2d 落地；共享连接 WsConnection/WsTask 多任务复用明确延后（指引：独立会话稳定且确认服务支持多任务后才做）；websocketBaseURL 客户端选项延后（当前显式 url 覆盖）
 - 四重透传守卫上提 core 共享（apps/tingwu/audio/models/files/jobs-result 各处内联形态微异，批量收敛留待后续切片；tryJson 已由 jobEvents 导出共享）
+- 上游 v2.1.6 之后未发布增量（按指引「抓发行版差异不追 main」，待下一 tag 同步）：job-event SSE 空行重置 error/status 标志与 event 值精确匹配（main _JobEventDecoder）、TTS 响应元数据表面（SynthesisSession.taskId/requestId、synthesize/stream with_response → SynthesisResult/SynthesisStream；会话级 usage/lastResponse/firstPackageDelay Node 已有）、dev/v2.2 分支大量未发布变更（models/jobs/asr/anthropic/transport 等）
 
 ## out-of-scope（首切明确不做）
 
