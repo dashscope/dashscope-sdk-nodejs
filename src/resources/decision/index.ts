@@ -19,6 +19,9 @@ import type { Usage } from '../../protocols/chatContract.js';
 
 export const DECISION_PATH = '/systemone';
 
+/** Canonical model ID for the System One decision endpoint. */
+export const DECISION_MODEL = 'decision-model';
+
 /** Pick-one-of-N; criteria maps option names to descriptions (1-255). */
 export interface ChoiceQuestion {
   type: 'choice';

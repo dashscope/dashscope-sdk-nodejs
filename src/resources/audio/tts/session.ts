@@ -131,6 +131,16 @@ export class SynthesisSession {
     return this.#closed || this.#session.closed;
   }
 
+  /** Task id; still readable after close (anchor task_id). */
+  get taskId(): string {
+    return this.#session.taskId;
+  }
+
+  /** Latest server request id, falling back to the task id. */
+  get requestId(): string {
+    return this.#session.requestId;
+  }
+
   /** Last control event seen, including a failed frame's body. */
   get lastResponse(): WsEvent | undefined {
     return this.#lastResponse;

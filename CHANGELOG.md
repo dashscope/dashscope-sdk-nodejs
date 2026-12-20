@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.1.1 - 2026-12-20
+
+对齐 Python SDK v2.1.7（tag `v2.1.7`）的同步版：job 事件流分帧修复、TTS 响应元数据表面、decision 模型常量。相对 2.1.0 无破坏性变更。
+
+### 修复
+
+- job 事件 SSE（`fineTunes/deployments.streamEvents` 与 apps 流共享解码器）：空行重置 error/status 标志，标志不再跨帧泄漏；`event` 值精确匹配 `error`（含 SSE 可选单空格 `event: error`），`event:errorish` 等前缀形态不再误判为错误帧，其他 event 值清除错误标志。
+
+### 音频
+
+- `audio.tts` 响应元数据：`SynthesisSession.taskId/requestId`（close 后仍可读）；`synthesize/stream` 支持 `withResponse: true`——synthesize 返回 `SynthesisResult`（audio + taskId/requestId/firstPackageDelay/usage/lastResponse），stream 返回 `SynthesisStream`（首次迭代才连接、close 后指标保留、close() 可中断阻塞中的读取、提前 break 自动释放）；缺省行为不变。包根导出 `SynthesisStream`/`SynthesisResult`/`TtsCallInput`。
+
+### 决策
+
+- 包根导出 `DECISION_MODEL` 常量（`'decision-model'`，System One 端点的规范模型 ID）。
+
+### 验证
+
+- 772 项契约/单元测试全通过；TTS withResponse 经真实 socket 验真（连接关闭后指标保留）。
+
 ## 2.1.0 - 2026-12-19
 
 对齐 Python SDK v2.1.6（tag `v2.1.6`，commit `7ddabcbd38229e4a6f683f00addfa8187c4bf18b`）的能力扩展版：在 GA 六资源之上交付 anthropic 兼容协议、资源目录与管理面、音频全家族（HTTP + WebSocket）、apps/tingwu 与异步任务运行时。相对 2.0.0 无破坏性变更。

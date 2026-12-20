@@ -73,6 +73,57 @@ describe('resources/jobEvents framing', () => {
     ]);
   });
 
+  it('a blank line clears the status for the next frame', async () => {
+    const { stream } = byteStream(['status: 201\ndata:first\ndata:second\n\ndata:third\n']);
+    const lines = await drain(stream);
+    assert.deepEqual(lines, [
+      { isError: false, status: 201, data: 'first' },
+      { isError: false, status: 201, data: 'second' },
+      { isError: false, data: 'third' },
+    ]);
+  });
+
+  it('a blank line clears a pending error flag too', async () => {
+    const { stream } = byteStream(['event:error\n\ndata:ok\n']);
+    const lines = await drain(stream);
+    assert.deepEqual(lines, [{ isError: false, data: 'ok' }]);
+  });
+
+  it('accepts the SSE optional single space after event:', async () => {
+    const { stream, destroyed } = byteStream([
+      'event: error\ndata: payload \ndata:never\n',
+    ]);
+    const lines = await drain(stream);
+    assert.deepEqual(lines, [{ isError: true, data: 'payload' }]);
+    assert.equal(destroyed(), true);
+    // Two spaces are not the optional single space: no error.
+    const double = byteStream(['event:  error\ndata:ok\n']);
+    assert.deepEqual(await drain(double.stream), [{ isError: false, data: 'ok' }]);
+  });
+
+  it('an error-prefixed event value is not terminal and keeps its status', async () => {
+    const { stream } = byteStream(['event:errorish\nstatus: 400\ndata:first\n\ndata:next\n']);
+    const lines = await drain(stream);
+    assert.deepEqual(lines, [
+      { isError: false, status: 400, data: 'first' },
+      { isError: false, data: 'next' },
+    ]);
+  });
+
+  it('a later event line clears the error flag within the same frame', async () => {
+    const { stream } = byteStream(['event:error\nevent:progress\ndata:ok\n']);
+    assert.deepEqual(await drain(stream), [{ isError: false, data: 'ok' }]);
+    // A bare `event` line (no colon) clears the flag as well.
+    const bare = byteStream(['event:error\nevent\ndata:ok\n']);
+    assert.deepEqual(await drain(bare.stream), [{ isError: false, data: 'ok' }]);
+  });
+
+  it('a status in a previous data-less frame never leaks past the blank line', async () => {
+    const { stream } = byteStream(['status: 400\n\nevent:error\ndata:boom\n']);
+    const lines = await drain(stream);
+    assert.deepEqual(lines, [{ isError: true, data: 'boom' }]);
+  });
+
   it('raises protocol on a non-integer status line', async () => {
     for (const raw of ['status:abc\n', 'status:\n', 'status:1.5\n', 'status:0x10\n']) {
       const { stream, destroyed } = byteStream([raw]);

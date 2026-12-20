@@ -32,9 +32,9 @@ npm install dashscope-sdk-official
 
 ## 状态
 
-- 稳定版 `2.1.0`（`latest`）：原生 Chat 非流式/流式、`getFinalMessage()` 流聚合、OpenAI 兼容协议（`protocol: 'openai'`）、Anthropic 兼容协议（`protocol: 'anthropic'`，含 thinking 回放与有状态流式解析）、`multimodal.chat`、`embeddings` / `multimodal.embeddings` / `rerank` / `tokenization.count` / `decision.create`；模型目录 `models.list/get`、文件目录 `files.upload/list/get/delete`、`fineTunes` / `deployments` / `embeddings.jobs` 与异步任务运行时；音频 `audio.tts`（HTTP 合成 + WebSocket 会话）、`audio.asr`（批量转写 + 实时识别）、`audio.realtime`（Omni/Qwen-Audio/Livetranslate）、`audio.live`（Qwen-Live）、音色/热词管理面；`apps.completions` 与 `tingwu` 离线/实时。
+- 稳定版 `2.1.1`（`latest`）：原生 Chat 非流式/流式、`getFinalMessage()` 流聚合、OpenAI 兼容协议（`protocol: 'openai'`）、Anthropic 兼容协议（`protocol: 'anthropic'`，含 thinking 回放与有状态流式解析）、`multimodal.chat`、`embeddings` / `multimodal.embeddings` / `rerank` / `tokenization.count` / `decision.create`；模型目录 `models.list/get`、文件目录 `files.upload/list/get/delete`、`fineTunes` / `deployments` / `embeddings.jobs` 与异步任务运行时；音频 `audio.tts`（HTTP 合成 + WebSocket 会话 + `withResponse` 响应元数据）、`audio.asr`（批量转写 + 实时识别）、`audio.realtime`（Omni/Qwen-Audio/Livetranslate）、`audio.live`（Qwen-Live）、音色/热词管理面；`apps.completions` 与 `tingwu` 离线/实时。
 - `decision.create` 需配置业务空间：`new Client({ apiKey, workspace, region })`（`/systemone` 路由仅在 workspace 级 MaaS 网关提供，模型 ID `decision-model`）。
-- 对齐锚点：[dashscope-sdk-python v2.1.6](https://github.com/dashscope/dashscope-sdk-python/tree/v2.1.6)；能力边界与跨语言映射见 `test/contracts/`。
+- 对齐锚点：[dashscope-sdk-python v2.1.7](https://github.com/dashscope/dashscope-sdk-python/tree/v2.1.7)；能力边界与跨语言映射见 `test/contracts/`。
 - 1.x 用户请继续安装 `dashscope-sdk-official@1`；`@2` 是 breaking change，不保留 1.x 兼容导出。
 - 运行时基线：Node.js `>=22`。
 

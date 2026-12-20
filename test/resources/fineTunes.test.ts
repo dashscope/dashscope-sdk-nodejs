@@ -599,6 +599,43 @@ describe('resources/fineTunes', () => {
     );
   });
 
+  it('streamEvents accepts the spaced event: error spelling', async () => {
+    await setup((_req, res) =>
+      sse(res, 'event: error\nstatus:400\ndata:{"error":{"code":"InvalidParameter","message":"bad field"}}\n'),
+    );
+    await assert.rejects(
+      async () => {
+        for await (const _event of fineTunes().streamEvents('ft-1')) { /* drain */ }
+      },
+      (err: unknown) => {
+        assert.ok(isDashScopeError(err));
+        assert.equal(err.kind, 'http');
+        assert.equal(err.status, 400);
+        assert.equal(err.code, 'InvalidParameter');
+        return true;
+      },
+    );
+  });
+
+  it('streamEvents does not reuse a status from a previous data-less frame', async () => {
+    await setup((_req, res) =>
+      sse(res, 'status:400\n\nevent:error\ndata:{"code":"Throttling","message":"slow down"}\n'),
+    );
+    await assert.rejects(
+      async () => {
+        for await (const _event of fineTunes().streamEvents('ft-1')) { /* drain */ }
+      },
+      (err: unknown) => {
+        assert.ok(isDashScopeError(err));
+        // The blank line cleared the status: a business failure on 200.
+        assert.equal(err.kind, 'service');
+        assert.equal(err.status, 200);
+        assert.equal(err.code, 'Throttling');
+        return true;
+      },
+    );
+  });
+
   it('streamEvents lets top-level error facts win and falls back to error.type', async () => {
     await setup((_req, res) =>
       sse(res, 'event:error\nstatus:400\ndata:{"code":"Top","message":"top msg","error":{"code":"Nested","message":"nested"}}\n'),

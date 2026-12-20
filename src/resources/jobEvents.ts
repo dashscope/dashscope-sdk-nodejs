@@ -3,8 +3,10 @@
  * deployments.streamEvents (anchor resources/_sse.py, wire format of
  * 1.x StreamEventMixin). Unlike the chat SSE decoder, framing here is
  * line-based: every `data:` line dispatches immediately (no blank-line
- * terminator), `event:error` flips the error flag, `status:` carries
- * an optional mapped HTTP status, and an error frame ends the stream.
+ * terminator). A blank line clears the error flag and optional status
+ * for the next frame; only the exact `error` event value (with the SSE
+ * optional single space) flips the error flag, `status:` carries an
+ * optional mapped HTTP status, and an error frame ends the stream.
  *
  * A JSON body served with HTTP 200 carries no `data:` lines and reads
  * as zero events (anchor test_job_events_http200_json_remains_empty).
@@ -58,14 +60,25 @@ export async function* decodeJobLines(stream: ByteStream): AsyncGenerator<JobLin
   let status: number | undefined;
 
   const consumeLine = (line: string): JobLine | undefined => {
-    if (line === '') return undefined;
-    if (Buffer.byteLength(line, 'utf8') > MAX_LINE_BYTES) throw lineTooLong();
-    if (line.startsWith('event:error')) {
-      isError = true;
+    // A blank line ends the frame: error/status never leak into the next.
+    if (line === '') {
+      isError = false;
+      status = undefined;
       return undefined;
     }
-    if (line.startsWith('status:')) {
-      const raw = line.slice('status:'.length).trim();
+    if (Buffer.byteLength(line, 'utf8') > MAX_LINE_BYTES) throw lineTooLong();
+    const colon = line.indexOf(':');
+    const field = colon === -1 ? line : line.slice(0, colon);
+    const value = colon === -1 ? '' : line.slice(colon + 1);
+    if (field === 'event') {
+      // Exact value match with the SSE optional single space; any other
+      // event value (or a bare `event` line) clears the flag.
+      isError = value === 'error' || value === ' error';
+      return undefined;
+    }
+    if (colon === -1) return undefined;
+    if (field === 'status') {
+      const raw = value.trim();
       // int() on the wire: digits only, no empty/float/hex acceptance.
       if (!/^[+-]?\d+$/.test(raw)) {
         throw new DashScopeError(`invalid SSE status line: ${line}`, {
@@ -75,8 +88,8 @@ export async function* decodeJobLines(stream: ByteStream): AsyncGenerator<JobLin
       status = Number.parseInt(raw, 10);
       return undefined;
     }
-    if (line.startsWith('data:')) {
-      return { isError, ...(status !== undefined ? { status } : {}), data: line.slice('data:'.length).trim() };
+    if (field === 'data') {
+      return { isError, ...(status !== undefined ? { status } : {}), data: value.trim() };
     }
     return undefined; // id:, comments and unknown fields are ignored.
   };

@@ -85,6 +85,7 @@ export type {
   DecisionAnswer,
   DecisionResponse,
 } from './resources/decision/index.js';
+export { DECISION_MODEL } from './resources/decision/index.js';
 export type {
   FineTune,
   FineTuneList,
@@ -114,6 +115,9 @@ export type {
 export type { HttpTtsSynthesizeInput } from './resources/audio/httpTts/index.js';
 export { SynthesisSession } from './resources/audio/tts/session.js';
 export type { TtsConnectInput } from './resources/audio/tts/session.js';
+export { SynthesisStream } from './resources/audio/tts/stream.js';
+export type { SynthesisResult } from './resources/audio/tts/stream.js';
+export type { TtsCallInput } from './resources/audio/tts/index.js';
 export { Recognition, RecognitionResult } from './resources/audio/asr/session.js';
 export type { RecognizeInput } from './resources/audio/asr/session.js';
 export type {

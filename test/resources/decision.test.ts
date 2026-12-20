@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type http from 'node:http';
-import { Decision } from '../../src/resources/decision/index.js';
+import { Decision, DECISION_MODEL } from '../../src/resources/decision/index.js';
 import { HttpClient } from '../../src/transport/http/httpClient.js';
 import { isDashScopeError } from '../../src/core/errors.js';
 import {
@@ -44,6 +44,10 @@ const QUESTIONS = {
 };
 
 describe('resources/decision', () => {
+  it('exports the canonical decision model id', () => {
+    assert.equal(DECISION_MODEL, 'decision-model');
+  });
+
   let server: TestServer;
   let client: HttpClient;
   let decision: Decision;
